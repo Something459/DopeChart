@@ -1,7 +1,7 @@
 // Service worker for the Dope Chart Tool (GitHub Pages / any http(s) host).
 // To force a refresh after an update you can bump CACHE_VERSION, but index.html is
 // checked network-first, so new versions are normally picked up automatically.
-var CACHE_VERSION = 'v1';
+var CACHE_VERSION = 'v2';
 var CACHE_NAME = 'dope-chart-' + CACHE_VERSION;
 
 // Relative to the service worker's own location, so it works in a repo subfolder.

@@ -51,8 +51,13 @@
   details { border-top:1px solid var(--border); margin-top:10px; }
   details > summary { cursor:pointer; list-style:none; min-height:44px; display:flex; align-items:center; justify-content:space-between; font-size:.85rem; font-weight:600; color:#cfd8e3; }
   details > summary::-webkit-details-marker { display:none; }
-  details > summary::after { content:"▸"; color:var(--accent); transition:transform .15s; }
-  details[open] > summary::after { transform:rotate(90deg); }
+  details > summary::marker { content:""; }
+  details > summary { min-height:48px; gap:10px; -webkit-user-select:none; user-select:none; }
+  /* Large bold chevron (22px) pointing down when closed, rotated to point up when open */
+  details > summary::after { content:""; flex:0 0 auto; width:22px; height:22px; margin:0 4px 4px 8px;
+    border-right:3.5px solid var(--accent); border-bottom:3.5px solid var(--accent);
+    transform:rotate(45deg); transition:transform .18s ease, margin .18s ease; }
+  details[open] > summary::after { transform:rotate(-135deg); margin:4px 4px 0 8px; }
 
   /* Stepper: [-][value][+] */
   .stepper { display:grid; grid-template-columns:44px 1fr 44px; gap:4px; }
@@ -92,6 +97,10 @@
   #reticle { display:block; position:absolute; inset:0; width:100%; height:100%; background:#000; touch-action:manipulation; }
   .sg-ret { display:flex; flex-direction:column; }
   .sg-ret .reticle-wrap { flex:1 1 auto; min-height:170px; }
+  .ret-vel { position:absolute; left:50%; bottom:6px; transform:translateX(-50%); max-width:calc(100% - 12px);
+             padding:3px 10px; border-radius:12px; background:rgba(0,0,0,.72); border:1px solid rgba(79,195,247,.35);
+             color:#e8f6ff; font-size:.82rem; font-weight:700; line-height:1.3; white-space:nowrap; pointer-events:none; text-align:center; }
+  .ret-vel small { font-weight:600; color:#9fb3c8; margin-left:6px; }
   .quick label { margin-top:4px; }
   .dial-row { display:grid; grid-template-columns:auto 1fr; gap:8px; align-items:center; }
   canvas.dial { background:#0a1520; border-radius:10px; cursor:pointer; touch-action:none; display:block; }
@@ -116,7 +125,10 @@
   .chart-wrap { position:relative; height:340px; }
   @media (min-width:820px) { .chart-wrap { height:440px; } }
   #chart { display:block; width:100%; height:100%; touch-action:pan-y; }
-  .zero-panel { position:absolute; top:6px; right:6px; background:rgba(15,20,25,.9); border:1px solid var(--border); border-radius:5px; padding:4px 7px; font-size:.68rem; line-height:1.35; max-height:60%; overflow-y:auto; min-width:96px; pointer-events:none; }
+  /* Selected dope rows (clicks: near/far yd) listed under the chart so they never cover the curves */
+  .zero-panel { display:flex; flex-wrap:wrap; align-items:center; gap:3px 12px; margin-top:6px; padding:5px 8px; background:#12202e; border:1px solid var(--border); border-radius:6px; font-size:.72rem; line-height:1.35; }
+  .zero-panel .zp-title { opacity:.6; font-weight:600; }
+  .zero-panel > div { white-space:nowrap; }
   .ctrl-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:6px 0; font-size:.78rem; }
   .ctrl-row button { min-height:40px; padding:6px 10px; }
   .ctrl-row input[type=range] { flex:1; min-width:120px; }
@@ -155,7 +167,7 @@
       <h2>Sight — Shooting Now <span class="tag now">scope at zero setting</span></h2>
       <div class="sight-grid">
         <div class="sg-ret">
-          <div class="reticle-wrap"><canvas id="reticle" width="600" height="330" aria-label="PR2-MIL reticle with hold point"></canvas></div>
+          <div class="reticle-wrap"><canvas id="reticle" width="600" height="330" aria-label="PR2-MIL reticle with hold point"></canvas><div class="ret-vel" id="retVel" aria-live="polite"></div></div>
         </div>
         <div class="quick sg-quick">
           <label for="sRange">Target range (yd)</label>
@@ -338,8 +350,8 @@
       </div>
       <div class="chart-wrap">
         <canvas id="chart" aria-label="Trajectory chart"></canvas>
-        <div class="zero-panel" id="zeroPanel"></div>
       </div>
+      <div class="zero-panel" id="zeroPanel"></div>
       <div class="note">Mouse wheel or pinch = zoom (0 line stays centered, zoom centers on the zero distance). Left/right only with the Pan slider; ▲▼ move vertically. Tap or hover the chart to read values.</div>
     </div>
 
@@ -691,10 +703,31 @@ var Chart2 = {
     function up(e) { delete pts[e.pointerId]; startDist = 0; }
     this.cv.addEventListener('pointerup', up); this.cv.addEventListener('pointercancel', up);
     this.cv.addEventListener('pointerleave', function(e) { if (e.pointerType === 'mouse') { self.cursorX = null; self.draw(); } });
-    window.addEventListener('resize', function() { self.draw(); });
+    // Redraw whenever the chart's box changes size: window resize, phone rotate, panels opening,
+    // tab becoming visible again, back/forward cache restore. Drawing never changes the CSS box
+    // (the canvas is sized by CSS: width 100%, height 100% of .chart-wrap), so this cannot loop.
+    var pendingDraw = false;
+    function redraw() {
+      if (pendingDraw) return; pendingDraw = true;
+      (window.requestAnimationFrame || setTimeout)(function() { pendingDraw = false; self.draw(); });
+    }
+    this.redraw = redraw;
+    window.addEventListener('resize', redraw);
+    window.addEventListener('orientationchange', function() { redraw(); setTimeout(redraw, 300); });
+    window.addEventListener('pageshow', redraw);
+    document.addEventListener('visibilitychange', function() { if (!document.hidden) redraw(); });
+    document.addEventListener('toggle', redraw, true);   // a <details> panel opened/closed
+    if (window.ResizeObserver) {
+      try { var ro = new ResizeObserver(redraw); ro.observe(this.cv.parentNode || this.cv); } catch (e) {}
+    }
     if (window.ResizeObserver) { try { new ResizeObserver(function() { if (typeof drawReticle === 'function' && state.C) updateReticleOnly(); }).observe($('reticle')); } catch (e) {} }
   },
-  plotRect: function() { var W = this.cv.clientWidth, H = this.cv.clientHeight; return { l: 46, t: 10, r: W - 10, b: H - 34, W: W, H: H }; },
+  size: function() {
+    var r = this.cv.getBoundingClientRect();
+    var W = r.width || this.cv.clientWidth, H = r.height || this.cv.clientHeight;
+    return { W: W, H: H };
+  },
+  plotRect: function() { var s = this.size(); return { l: 46, t: 10, r: s.W - 10, b: s.H - 34, W: s.W, H: s.H }; },
   setCursor: function(e) {
     var r = this.cv.getBoundingClientRect(), p = this.plotRect();
     var px = e.clientX - r.left; if (px < p.l || px > p.r) { this.cursorX = null; this.draw(); return; }
@@ -728,9 +761,12 @@ var Chart2 = {
   niceStep: function(span, n) { var raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; },
   draw: function() {
     var cv = this.cv; if (!cv) return;
-    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
-    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-    var ctx = this.ctx; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var dpr = window.devicePixelRatio || 1, sz = this.size(), W = sz.W, H = sz.H;
+    if (!(W > 0) || !(H > 0)) { this.needsDraw = true; return; }   // hidden / not laid out yet: draw later
+    this.needsDraw = false;
+    var bw = Math.max(1, Math.round(W * dpr)), bh = Math.max(1, Math.round(H * dpr));
+    if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+    var ctx = this.ctx; ctx.setTransform(bw / W, 0, 0, bh / H, 0, 0);
     ctx.clearRect(0, 0, W, H);
     var p = this.plotRect(), v = this.view;
     var X = function(x) { return p.l + (x - v.xMin) / (v.xMax - v.xMin) * (p.r - p.l); };
@@ -931,13 +967,25 @@ function update() {
 }
 
 function updateReticleOnly() { update(); }
+// Velocity (and energy) at the target, under the shooting conditions, shown at the bottom of the scope view
+function showRetVel(R, v, wt) {
+  var el = $('retVel'); if (!el) return;
+  if (!(R >= 1)) { el.textContent = ''; el.style.display = 'none'; return; }
+  el.style.display = '';
+  if (!isFinite(v)) { el.textContent = '— fps @ ' + R + ' yd'; return; }
+  var html = fmtInt(v) + ' fps @ ' + R + ' yd';
+  if (wt > 0) html += '<small>' + fmtInt(wt * v * v / 450437) + ' ft-lb</small>';
+  el.innerHTML = html;
+}
+
 function renderHold(R, rf, sc, zc, atmZ, atmS, A0, B, C, v0Z, v0S) {
   var info = $('holdInfo'), cv = rf.cv;
   if (!(R >= 1) || !isFinite(C.drop[R])) {
     var why = !(R >= 1) ? 'Enter a target range of 1 yd or more.' : 'The bullet does not reach ' + R + ' yd with these inputs.';
     info.innerHTML = '<div class="hold-title">' + (R || 0) + ' yd</div><div class="warn">' + why + '</div>';
-    drawReticle(NaN, NaN, 0, 0); return;
+    drawReticle(NaN, NaN, 0, 0); showRetVel(R, NaN, rf.w); return;
   }
+  showRetVel(R, C.vel[R], rf.w);
   var e = elevMil(C, R), w = windMil(C, R);
   var eC = Math.round(e / cv), wC = Math.round(w / cv);
   var holdElev = e > 0.05 ? 'AIM HIGHER' : e < -0.05 ? 'AIM LOWER' : 'ON ZERO';
@@ -1007,9 +1055,9 @@ function renderChart(R) {
   Chart2.marks = [{ x: state.zeroYd, color: '#66bb6a', label: 'zero ' + state.zeroYd }];
   if (R >= 1) Chart2.marks.push({ x: R, color: '#ff7043', label: 'target ' + R });
   Chart2.draw();
-  $('zeroPanel').innerHTML = series.filter(function(s) { return s.row; }).map(function(s) {
+  $('zeroPanel').innerHTML = '<span class="zp-title">Shown: clicks: near/far yd</span>' + (series.filter(function(s) { return s.row; }).map(function(s) {
     return '<div style="color:' + s.color + '"><b>' + s.clicks + '</b>: ' + (s.row.near === null ? '—' : s.row.near.toFixed(0)) + '/' + (s.row.far === null ? '&gt;' + maxR : s.row.far.toFixed(0)) + '</div>';
-  }).join('') || '<div style="opacity:.5">None</div>';
+  }).join('') || '<div style="opacity:.5">none (pick rows in the Dope Chart)</div>');
 }
 
 function renderCard(R, rf, A, C) {
