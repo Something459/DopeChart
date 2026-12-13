@@ -11,6 +11,7 @@ Home Screen so it opens like an app. After the first load it also works **offlin
 | `index.html` | The app itself (the same app as `range-app.html`, plus the pieces below) |
 | `manifest.webmanifest` | Tells phones the app's name, icon and colors when you add it to the Home Screen |
 | `sw.js` | The "service worker": saves the app on the device so it works offline |
+| `setups.csv` | The built-in rifle/scope/load setups (edit it to add rifles — see *Built-in rifle setups* below) |
 | `icons/` | App icons (Home Screen icon and install icons) |
 | `.nojekyll` | Tells GitHub to serve the files exactly as they are (don't delete it) |
 | `README.md` | These instructions |
@@ -28,7 +29,7 @@ Home Screen so it opens like an app. After the first load it also works **offlin
 6. On the new repo page, click **Add file** → **Upload files**.
    (If you see "uploading an existing file" link instead, click that.)
 7. Open this folder on your computer and select **everything inside it**:
-   `index.html`, `manifest.webmanifest`, `sw.js`, `.nojekyll`, `README.md`, and the **`icons`** folder.
+   `index.html`, `manifest.webmanifest`, `sw.js`, `setups.csv`, `.nojekyll`, `README.md`, and the **`icons`** folder.
    Drag them all into the GitHub upload box.
    - Tip: drag the **contents** of the folder, not the folder itself, so `index.html` ends up at the
      top level of the repo (not inside a sub-folder).
@@ -89,3 +90,73 @@ To copy profiles between devices:
 
 `index.html` also works if you open it directly from your computer (double-click it). The offline
 service worker is skipped in that case, which is fine because the file is already on your computer.
+
+
+---
+
+## Built-in rifle setups: `setups.csv`
+
+The **Load profile** list starts with the **built-in setups**. They come from `setups.csv`, a plain
+spreadsheet file that sits next to `index.html`. One row = one rifle/scope/load setup.
+It ships with two rows: **Sig Cross + Mark 5HD** (127 LRX, MIL) and **Sig 556 SWAT + Tango-MSR 1-10x28 BDC10** (62 gr TSX BT, MOA).
+
+### Add or change a setup
+
+1. Open `setups.csv` in Excel, Numbers or Google Sheets (or download your current list from the app with
+   **Rifle & Load → Export CSV**, which writes the same format and includes your own saved profiles).
+2. Copy an existing row and change the values. Keep the first (header) row exactly as it is.
+   Leave a cell empty only where the glossary says empty is OK.
+3. Save it as **CSV** with the name `setups.csv` (Excel: *File → Save As → CSV UTF-8*; Numbers: *File → Export To → CSV*).
+4. On GitHub: open the repo → **Add file → Upload files** → drop `setups.csv` → **Commit changes**.
+5. Reopen the app (online once). The new rows appear under *Built-in setups (setups.csv)* on every device.
+   The app always checks for a fresh `setups.csv` when online and keeps the last copy for offline use.
+
+Notes
+- Your own saved profiles (Save / Save As) stay on each device. If one has the **same name** as a built-in row, yours is shown instead of the built-in.
+- Built-in rows can't be deleted or overwritten from the app. **Save my copy** saves your edits as your own profile.
+- **Import CSV** (in Rifle & Load) adds the rows of any setups CSV as your own profiles on that device. Use it on the iPhone or offline
+  (for example from the Files app) when you don't want to upload to GitHub.
+- When you open `index.html` / `range-app.html` straight from a folder (file://), browsers don't let it read `setups.csv`,
+  so it uses the copy built into the HTML. Use **Import CSV** there.
+- The row with `default` = `yes` loads the first time the app is opened on a device. After that, **Set as default** in the app decides.
+
+### Column glossary
+
+| Column | Meaning | Example |
+|---|---|---|
+| `name` | Name shown in the Load profile list (must be unique) | Sig 556 SWAT + Tango-MSR 1-10x28 BDC10 |
+| `rifle` | Rifle description | Sig 556 SWAT 16in |
+| `scope` | Scope description | Sig Tango-MSR 1-10x28 SFP BDC10 |
+| `reticle` | Reticle drawn in the scope view: `MIL_PR2` (Leupold PR2-MIL, FFP) or `BDC10` (Sig BDC10, SFP, true at 10×) | BDC10 |
+| `units` | Turret / readout units: `MIL` or `MOA` (true MOA, 1.047 in @ 100 yd) | MOA |
+| `click_value` | One turret click, in `units` | 0.1 (MIL) / 0.25 or 0.5 (MOA) |
+| `elev_travel` | Elevation you can dial up from zero, in `units` | 30 |
+| `sight_height_in` | Center of bore to center of scope, inches | 2.6 |
+| `caliber` | Cartridge (text) | 5.56x45 NATO |
+| `bullet` | Bullet (text) | Barnes 62gr TSX BT |
+| `weight_gr` | Bullet weight, grains | 62 |
+| `diameter_in` | Bullet diameter, inches (stability) | 0.224 |
+| `length_in` | Bullet length, inches (stability) | 0.942 |
+| `bc` | Ballistic coefficient | 0.287 |
+| `drag_model` | `G1` or `G7` (must match the BC) | G1 |
+| `muzzle_velocity_fps` | Muzzle velocity at the zero temperature, fps | 3000 |
+| `barrel_in` | Barrel length, inches | 16 |
+| `twist_in` | Twist, inches per turn (1:7 → 7) | 7 |
+| `twist_dir` | `RH` or `LH` | RH |
+| `suppressor` | `yes` / `no` | no |
+| `supp_mv_change_fps` | Velocity change with the can on, fps (used when suppressor = yes) | 0 |
+| `mv_temp_fps_per_F` | Powder temperature sensitivity, fps per °F (0 = off) | 0 |
+| `chart_max_yd` | How far the chart / dope table / range card go, yd | 600 |
+| `zero_yd` | Zero distance, yd | 200 |
+| `zero_temp_F` | Temperature when zeroed, °F | 59 |
+| `zero_alt_ft` | Altitude when zeroed, ft | 0 |
+| `zero_humidity_pct` | Humidity when zeroed, % | 50 |
+| `zero_pressure_inHg` | Station pressure when zeroed, inHg. **Empty = from altitude** | (empty) |
+| `zero_wind_mph` | Wind when zeroed, mph | 0 |
+| `zero_wind_dir_deg` | Direction the zero wind blew **toward**: 0 = 9 o'clock, 90 = 12 (downrange), 180 = 3 o'clock | 90 |
+| `zero_use_da` | `yes` = use `zero_da_ft` for air density instead of temp/alt/pressure | no |
+| `zero_da_ft` | Density altitude at zero, ft (only if zero_use_da = yes) | 0 |
+| `default` | `yes` on one row = loads on first open | yes |
+| `notes` | Anything; shown when the setup is loaded. Avoid commas or wrap the text in quotes | Sight height fitted to drops |
+
+Shooting conditions (target range, today's temp/altitude/wind) are **not** in the CSV — they are what you change at the range.
