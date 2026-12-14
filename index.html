@@ -32,7 +32,7 @@
   .col-cmpret { grid-area:cmpret; min-width:0; }
   body.compare section.col-cmpret { display:block !important; }
   .cmp-ret-wrap { aspect-ratio:1 / 1; }
-  .cmp-yard { display:grid; grid-template-columns:auto 52px minmax(0,1fr) 52px; gap:6px; align-items:center; margin-top:8px; }
+  .cmp-yard { display:grid; grid-template-columns:68px 52px minmax(0,1fr) 52px; gap:6px; align-items:center; margin-top:8px; }
   .cmp-yard button { min-height:44px; padding:0; font-size:1.3rem; background:#2a3a4a; color:var(--text); }
   .cmp-yard input[type=number] { text-align:center; min-height:44px; font-weight:700; font-size:1.05rem; }
   .cmp-yard .yl { font-weight:600; font-size:.85rem; color:var(--accent); }
@@ -44,6 +44,34 @@
   table.cmp td, table.cmp th { padding:5px 5px; line-height:1.25; vertical-align:middle; }
   table.data.cmp td.cn, table.data.cmp th:first-child { text-align:left; white-space:normal; min-width:88px; }
   table.cmp small { opacity:.7; font-size:.66rem; }
+  .spin { font-weight:800; } .spin-r { color:#ff5252; } .spin-y { color:#ffd740; } .spin-g { color:#5be584; }
+  table.cmp small.spin { opacity:1; font-size:.72rem; }
+  .cmp-mag { margin-top:6px; }
+  #cmpMagNote { margin-top:4px; }
+  /* iPhone-width compare table: one card per load, no sideways scroll */
+  @media (max-width:699px) {
+    #cmpTable { overflow-x:hidden; }
+    table.data.cmp, table.data.cmp tbody { display:block; width:100%; }
+    table.data.cmp thead { display:none; }
+    table.data.cmp tr { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:3px 8px; padding:8px 8px 9px; border-bottom:1px solid var(--border); }
+    table.data.cmp td { display:block; padding:0; border:0; text-align:left; white-space:normal; min-width:0; overflow-wrap:anywhere; background:none; }
+    table.data.cmp td::before { content:attr(data-label); display:block; font-size:.6rem; letter-spacing:.04em; text-transform:uppercase; opacity:.6; margin-bottom:1px; font-weight:600; }
+    table.data.cmp td.cn { grid-column:1 / -1; text-align:left; font-size:.86rem; line-height:1.3; }
+    table.data.cmp td.cn::before { display:none; }
+    table.data.cmp td[colspan] { grid-column:1 / -1; }
+    table.data.cmp td[colspan]::before { display:none; }
+    table.data.cmp td.dial { white-space:normal; }
+  }
+  /* deviation from the setup default */
+  input.dv-chg, select.dv-chg { border:2px solid #ff9800 !important; background:rgba(255,152,0,.26) !important; box-shadow:0 0 0 2px rgba(255,152,0,.4); }
+  label.check.dv-chg { border:2px solid #ff9800; background:rgba(255,152,0,.22); border-radius:6px; padding:0 8px; box-shadow:0 0 0 2px rgba(255,152,0,.35); }
+  input.dv-bullet { border:2px solid #ff3b1f !important; background:rgba(255,59,31,.34) !important; box-shadow:0 0 0 3px rgba(255,59,31,.6), 0 0 12px rgba(255,59,31,.55); font-weight:700; }
+  .def-hint { display:block; font-size:.62rem; line-height:1.2; color:#ffb74d; margin-top:2px; font-weight:700; }
+  .def-note { margin:6px 0 4px; padding:6px 9px; border-radius:6px; border:2px solid #ff3b1f; background:rgba(255,59,31,.2); color:#ffe0d9; font-weight:800; font-size:.84rem; }
+  .def-note small { font-weight:600; opacity:.9; }
+  .def-note[hidden] { display:none; }
+  .tag.dv-badge { background:#ff9800; color:#000; font-weight:800; }
+  .pick-row { margin-top:6px; }
   table.cmp td.dial { white-space:nowrap; } table.cmp td.dial small.sub { opacity:.85; } table.cmp td.dial small.half { opacity:.8; font-style:italic; } table.cmp small.bad { color:#ff7043; opacity:1; font-weight:700; }
   #cmpTable { max-height:none; }
   .slot { border:1px solid var(--border); border-radius:6px; margin-top:6px; padding:0 8px; background:#12202e; }
@@ -367,7 +395,7 @@
       <details open id="rifleDetails" style="border-top:none;margin-top:0;">
         <summary><span style="color:var(--accent);font-size:.95rem;">Rifle &amp; Load <span class="tag">used for both</span></span></summary>
         <div class="profiles" id="profileBox">
-          <label for="profileSel" class="plabel">Load profile <span class="tag" id="profileState"></span></label>
+          <label for="profileSel" class="plabel">Load profile <span class="tag" id="profileState"></span> <span class="tag dv-badge" id="devBadge" hidden></span></label>
           <select id="profileSel" aria-label="Load profile"></select>
           <div class="pgroup">Profile</div>
           <div class="pbtns p6">
@@ -402,6 +430,8 @@
           <div><label for="caliber">Caliber</label><input id="caliber" value="6.5 Creedmoor" data-p></div>
           <div><label for="style">Bullet</label><input id="style" value="Barnes 120gr TTSX BT" data-p></div>
         </div>
+        <div class="def-note" id="bulletDefNote" hidden>⚠ Default Bullet not selected <small id="bulletDefName"></small></div>
+        <div class="pick-row"><select id="mainBullet" data-bullet="main" aria-label="Pick a bullet from the bullet library"><option value="">Pick a bullet…</option></select></div>
         <div class="row">
           <div><label for="weight">Weight (gr)</label><input id="weight" type="number" inputmode="decimal" value="120" data-p></div>
           <div><label for="mv">Muzzle velocity (fps)</label><input id="mv" type="number" inputmode="decimal" value="2910" step="10" data-p></div>
@@ -434,9 +464,13 @@
             <div><label for="elevTravel" id="lblTravel">Elev travel (MIL)</label><input id="elevTravel" type="number" inputmode="decimal" value="30" data-p></div>
             <div><label for="maxRange">Chart / table to (yd)</label><input id="maxRange" type="number" inputmode="decimal" value="500" step="50" data-p></div>
           </div>
+          <div class="row">
+            <div><label for="magMin">Scope magnification min (×)</label><input id="magMin" type="number" inputmode="decimal" value="" step="0.1" placeholder="from scope name" data-p></div>
+            <div><label for="magMax">Scope magnification max (×)</label><input id="magMax" type="number" inputmode="decimal" value="" step="0.1" placeholder="from scope name" data-p></div>
+          </div>
           <div class="note">MV is taken as measured at the zero temperature. Temp sensitivity (0 = off) changes the shooting MV by (shooting °F − zero °F) × fps/°F.</div>
         </details>
-        <div class="note" id="stability">Stability (SG): —</div>
+        <div class="note" id="stability">Spin (SG): —</div>
       </details>
     </div>
 
@@ -554,6 +588,13 @@
         <input type="range" id="cmpRetSlider" min="0" max="1000" step="5" value="200" aria-label="Target range slider">
         <button type="button" data-cmp-step="25" aria-label="Target range plus 25">+</button>
       </div>
+      <div class="cmp-yard cmp-mag" id="cmpMagRow">
+        <span class="yl" id="cmpMagLbl">Mag 10×</span>
+        <button type="button" data-cmp-mag="-1" aria-label="Magnification minus 1">−</button>
+        <input type="range" id="cmpMagSlider" min="1" max="10" step="0.1" value="10" aria-label="Scope magnification">
+        <button type="button" data-cmp-mag="1" aria-label="Magnification plus 1">+</button>
+      </div>
+      <div class="note" id="cmpMagNote"></div>
       <input id="cmpRetRange" type="hidden" value="200">
       <div class="ctrl-row cmp-laser-row"><button type="button" class="laser-btn" id="btnLaserCmp" aria-pressed="false" title="Show where a laser straight down the bore would land">✕ Laser</button><span class="laser-read" id="laserReadCmp" aria-live="polite"></span></div>
       <div class="note">Each dot = where that load hits at the target range, same rifle and scope at zero, zero conditions, with the compare crosswind. Callout = whole clicks to dial from zero to bring it on target: elevation (↑ UP / ↓ DOWN) · windage (← LEFT / → RIGHT); windage is left out when it is 0, so ↑1 means dial up 1 click. ✓ = the baseline. Colors match the chart and table; the white ringed dot is the baseline.</div>
@@ -582,7 +623,7 @@
       <div class="table-wrap" id="cmpTable"></div>
       <div id="cmpWarn"></div>
       <div id="cmpSlots"></div>
-      <div class="note">Every load is fired with the baseline's bore angle (scope left at the rifle's zero) in the zero conditions. vs base = height vs the baseline load at the target (+ = higher). Path = height vs line of sight. Dial = clicks from the rifle zero (bullet low → dial UP). Twist, sight height and the suppressor MV change come from the rifle. SG under 1.4 is flagged.</div>
+      <div class="note">Every load is fired with the baseline's bore angle (scope left at the rifle's zero) in the zero conditions. vs base = height vs the baseline load at the target (+ = higher). Path = height vs line of sight. Dial = clicks from the rifle zero (bullet low → dial UP). Twist, sight height and the suppressor MV change come from the rifle. Spin (Miller stability): red under 1.0, yellow 1.0 to 1.49, green 1.5 and up.</div>
     </div>
   </section>
 </main>
@@ -704,6 +745,10 @@ function uName() { var el = document.getElementById('scopeUnits'); return el && 
 function uF() { return uName() === 'MOA' ? 1 / MIL_PER_MOA : 1; }   // mil -> display unit
 function uLow() { return uName() === 'MOA' ? 'MOA' : 'mil'; }
 
+/* Spin (Miller SG) color code: red under 1.0, yellow 1.0 to 1.49999, green 1.5+. Judged on the value as displayed (2 decimals). */
+function spinLvl(v) { var r = Math.round(v * 100) / 100; return r < 1 ? 'r' : r < 1.5 ? 'y' : 'g'; }
+function spinTxt(v) { return isFinite(v) ? v.toFixed(2) : '—'; }
+function spinSpan(v, prefix) { return '<span class="spin spin-' + (isFinite(v) ? spinLvl(v) : 'y') + '">' + (prefix || '') + spinTxt(v) + '</span>'; }
 /* Miller twist rule stability. */
 function millerSG(wGr, dIn, lenIn, twistIn, vFps, tempF, pInHg) {
   if (!(wGr > 0 && dIn > 0 && lenIn > 0 && twistIn > 0)) return NaN;
@@ -831,6 +876,7 @@ function retLabel(ctx, t, x, y, px, color) {
   ctx.lineWidth = Math.max(2, px * 0.3); ctx.strokeStyle = 'rgba(0,0,0,0.92)';
   ctx.strokeText(t, x, y); ctx.fillStyle = color || '#fff'; ctx.fillText(t, x, y);
 }
+var ret1mil = false;   // compare view at high magnification: number every mil when there is room
 function drawPR2(ctx, w, h, cy, zoom, unit, fpx) {
   var scale = Math.min(h * 0.8 / 22, w * 0.9 / 26) * zoom;   // px per mil
   ctx.strokeStyle = '#3db5e6';
@@ -852,6 +898,7 @@ function drawPR2(ctx, w, h, cy, zoom, unit, fpx) {
   }
   // Numbers: every 2 mil, or every 4 when 2-mil spacing is too tight for the big font
   var hStep = 2 * scale >= fpx * 1.7 ? 2 : 4, vStep = 2 * scale >= fpx * 1.25 ? 2 : 4;
+  if (ret1mil) { if (scale >= fpx * 1.9) hStep = 1; if (scale >= fpx * 1.45) vStep = 1; }
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
   for (m = hStep; m <= 10; m += hStep) {
     x = m * scale; if (x > w / 2 - fpx * 0.7) break;
@@ -886,8 +933,9 @@ var BDC10 = {
   thick: 0.5, stub: 1.2, cross: 1.5, invT: 2.5, gap: 0.3, top: 10
 };
 // Yardage at which each BDC mark is the right hold for the current load under the shooting conditions
-function bdcRanges(C) {
-  return BDC10.drops.map(function(d) {
+function bdcRanges(C, k) {
+  return BDC10.drops.map(function(d0) {
+    var d = d0 * (k || 1);   // effective subtension of the mark (MOA x 10 / mag when the scope is not at 10x)
     if (!C) return NaN;
     var prev = 0, prevR = 0;
     for (var r = 25; r < C.drop.length; r++) {
@@ -899,7 +947,8 @@ function bdcRanges(C) {
     return NaN;
   });
 }
-function drawBDC10(ctx, w, h, cy, zoom, unit, fpx) {
+function drawBDC10(ctx, w, h, cy, zoom, unit, fpx, mi) {
+  var kk = mi ? mi.k : 1;   // compare view: marks are x kk their printed MOA at this magnification
   // px per MOA: at the default zoom (1.5) the whole tree fits above the velocity readout
   var S = Math.min(h * 0.64 / 31, w * 0.92 / 44) * zoom / 1.5;
   var B = BDC10, col = '#3db5e6';
@@ -954,18 +1003,18 @@ function drawBDC10(ctx, w, h, cy, zoom, unit, fpx) {
   });
   // labels: MOA value left, yardage for this load (now) right. Every 2nd bar if they would crowd.
   var gap = (B.drops[1] - B.drops[0]) * S, every = 1, lf = Math.max(Math.min(fpx, gap * 0.92), fpx * 0.6);   // label every bar; shrink a little if crowded
-  var yds = bdcRanges(state.C);
+  var yds = bdcRanges(state.C, kk);
   var colX = Math.min(13.6 * S, w / 2 - fpx * 3.6);
   ctx.textBaseline = 'middle';
   B.drops.forEach(function(d, i) {
     if (i % every !== every - 1 && every > 1) return;
     var y = d * S, out = colX;   // fixed columns so the labels line up instead of fanning out
     if (y > h - cy - fpx * 1.9) return;   // keep clear of the velocity readout
-    ctx.textAlign = 'right'; retLabel(ctx, (Math.round(d * 10) / 10).toString(), -out - lf * 0.4, y, lf * 0.9, '#d8f3ff');
+    ctx.textAlign = 'right'; retLabel(ctx, (Math.round(d * kk * 10) / 10).toString(), -out - lf * 0.4, y, lf * 0.9, '#d8f3ff');
     ctx.textAlign = 'left'; retLabel(ctx, isFinite(yds[i]) ? Math.round(yds[i]) + ' yd' : '—', out + lf * 0.4, y, lf, '#ffd54f');
   });
   ctx.textAlign = 'left';
-  retLabel(ctx, 'BDC10 · MOA @ 10×', -w / 2 + fpx * 0.4, -cy + fpx * 0.75, fpx * 0.72, '#d8f3ff');
+  retLabel(ctx, mi && Math.abs(kk - 1) > 0.005 ? 'BDC10 · ' + fmtMag(mi.mag) + '× · marks = MOA × ' + kk.toFixed(2) : 'BDC10 · MOA @ 10×', -w / 2 + fpx * 0.4, -cy + fpx * 0.75, fpx * 0.72, '#d8f3ff');
   retLabel(ctx, 'yd = this load, now', -w / 2 + fpx * 0.4, -cy + fpx * 1.6, fpx * 0.62, '#ffd54f');
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, Math.max(B.dot / 2 * S, 2.6 * unit), 0, Math.PI * 2); ctx.fill();
   return S / MIL_PER_MOA;   // px per mil
@@ -1327,6 +1376,7 @@ function scheduleUpdate() { if (pending) return; pending = true; (window.request
 
 function update() {
   updateUnitUI();
+  try { refreshDeviation(); } catch (e) {}
   var rf = readRifle();
   var zc = readCond('z', zDial), sc = readCond('s', sDial);
   var zeroYd = clamp(Math.round(num('zRange', 100)), 10, 2000);
@@ -1351,10 +1401,9 @@ function update() {
   var sgZ = sgStd * RHO0 / atmZ.rho, sgS = sgStd * RHO0 / atmS.rho;
   var sgEl = $('stability');
   if (isFinite(sgS)) {
-    var lvl = function(s) { return s >= 1.5 ? 'stable' : s >= 1.3 ? 'marginal' : 'low'; };
-    sgEl.textContent = 'Stability (Miller SG): ' + sgZ.toFixed(2) + ' at zero (' + lvl(sgZ) + ') · ' + sgS.toFixed(2) + ' now (' + lvl(sgS) + '). 1.5+ is fully stable.';
-    sgEl.style.color = sgS >= 1.5 ? '#66bb6a' : '#ffa726';
-  } else { sgEl.textContent = 'Stability (SG): enter weight, diameter, length and twist'; sgEl.style.color = ''; }
+    sgEl.innerHTML = 'Spin (Miller SG): ' + spinSpan(sgZ) + ' at zero · ' + spinSpan(sgS) + ' now. <span class="spin spin-r">under 1.0</span> · <span class="spin spin-y">1.0–1.49</span> · <span class="spin spin-g">1.5+ stable</span>';
+    sgEl.style.color = '';
+  } else { sgEl.textContent = 'Spin (SG): enter weight, diameter, length and twist'; sgEl.style.color = ''; }
 
   // Atmosphere readouts
   $('zAtmo').textContent = 'DA ' + fmtInt(atmZ.da) + ' ft · ' + atmZ.pInHg.toFixed(2) + ' inHg · ρ ' + atmZ.rho.toFixed(3) + ' kg/m³ · MV ' + fmtInt(v0Z) + ' fps';
@@ -1564,10 +1613,11 @@ function init() {
     scheduleUpdate(); save();
   });
   $('btnReset').addEventListener('click', function() {
-    if (!window.confirm('Reset every input to the defaults?')) return;
+    if (!window.confirm('Reset every input to the defaults of the selected setup?')) return;
     store.del(STORE_KEY); applyValues(defaults);
-    var d = startupDefault(); if (d) { applyProfile(d.values); profiles.selectedId = d.id; saveProfiles(); renderProfileSelect(); }
-    if (typeof cmp !== 'undefined') { cmp.wind = 0; $('cmpWind').value = 0; saveCompare(); }
+    // back to the selected setup's own default rifle + zero configuration (setups.csv, or the user's saved profile that overrides it); nothing selected -> the startup default
+    var d = findProfile(profiles.selectedId) || startupDefault(); if (d) { applyProfile(d.values, d); profiles.selectedId = d.id; saveProfiles(); renderProfileSelect(); }
+    if (typeof cmp !== 'undefined') { cmp.wind = 0; $('cmpWind').value = 0; cmp.mag = 0; saveCompare(); }
     state.sel = null; state.zeroKey = ''; Chart2.reset(); update(); save();
   });
   $('btnCSV').addEventListener('click', downloadCSV);
@@ -1609,17 +1659,17 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 var PROFILE_KEY = 'dopeChartTool.profiles.v1';
 var PROFILE_FIELDS = ['rifle','scope','reticleType','scopeUnits',
   'caliber','style','weight','mv','bc','dragModel','sight','clickVal','diameter','blen','barrel','twist','twistDir',
-  'suppressor','suppDelta','mvTemp','elevTravel','maxRange',
+  'suppressor','suppDelta','mvTemp','elevTravel','maxRange','magMin','magMax',
   'zRange','zTemp','zAlt','zHum','zPress','zWind','zUseDA','zDA','zDir'];
 // Profiles saved before these fields existed were all mil-scope / PR2-MIL setups
-var PROFILE_FALLBACK = { reticleType: 'MIL_PR2', scopeUnits: 'MIL', rifle: '', scope: '' };
+var PROFILE_FALLBACK = { reticleType: 'MIL_PR2', scopeUnits: 'MIL', rifle: '', scope: '', magMin: '', magMax: '' };
 var profiles = { list: [], builtins: [], defaultId: null, selectedId: null, src: 'built into the app' };
 var userTouched = false;
 
 /* setups.csv columns -> input ids (null = not an input) */
 var CSV_COLS = [
   ['name', null], ['rifle', 'rifle'], ['scope', 'scope'], ['reticle', 'reticleType'], ['units', 'scopeUnits'],
-  ['click_value', 'clickVal'], ['elev_travel', 'elevTravel'], ['sight_height_in', 'sight'],
+  ['click_value', 'clickVal'], ['elev_travel', 'elevTravel'], ['mag_min', 'magMin'], ['mag_max', 'magMax'], ['sight_height_in', 'sight'],
   ['caliber', 'caliber'], ['bullet', 'style'], ['weight_gr', 'weight'], ['diameter_in', 'diameter'], ['length_in', 'blen'],
   ['bc', 'bc'], ['drag_model', 'dragModel'], ['muzzle_velocity_fps', 'mv'],
   ['barrel_in', 'barrel'], ['twist_in', 'twist'], ['twist_dir', 'twistDir'], ['suppressor', 'suppressor'],
@@ -1629,7 +1679,7 @@ var CSV_COLS = [
   ['zero_use_da', 'zUseDA'], ['zero_da_ft', 'zDA'], ['default', null], ['notes', null]
 ];
 var TEXT_FIELDS = { rifle: 1, scope: 1, caliber: 1, style: 1 };
-/*EMBEDDED_SETUPS_CSV*/var EMBEDDED_SETUPS_CSV = "name,rifle,scope,reticle,units,click_value,elev_travel,sight_height_in,caliber,bullet,weight_gr,diameter_in,length_in,bc,drag_model,muzzle_velocity_fps,barrel_in,twist_in,twist_dir,suppressor,supp_mv_change_fps,mv_temp_fps_per_F,chart_max_yd,zero_yd,zero_temp_F,zero_alt_ft,zero_humidity_pct,zero_pressure_inHg,zero_wind_mph,zero_wind_dir_deg,zero_use_da,zero_da_ft,default,notes\nSig Cross + Mark 5HD,Sig Cross 18in,Leupold Mark 5HD FFP PR2-MIL,MIL_PR2,MIL,0.1,30,1.5,6.5 Creedmoor,Barnes 120gr TTSX BT,120,0.264,1.247,0.412,G1,2910,18,8,RH,YES,0,0,500,100,59,0,50,,0,90,no,0,yes,\nSig 556 SWAT + Tango-MSR 1-10x28,Sig 556 SWAT 16in,Sig Tango-MSR 1-10x28 SFP BDC10,BDC10,MOA,0.5,50,3,5.56x45 NATO,Barnes 62gr TSX BT,62,0.224,0.942,0.287,G1,3000,16,7,RH,YES,0,0,500,100,59,0,50,,0,90,no,0,no,";/*END_EMBEDDED_SETUPS_CSV*/
+/*EMBEDDED_SETUPS_CSV*/var EMBEDDED_SETUPS_CSV = "name,rifle,scope,reticle,units,click_value,elev_travel,mag_min,mag_max,sight_height_in,caliber,bullet,weight_gr,diameter_in,length_in,bc,drag_model,muzzle_velocity_fps,barrel_in,twist_in,twist_dir,suppressor,supp_mv_change_fps,mv_temp_fps_per_F,chart_max_yd,zero_yd,zero_temp_F,zero_alt_ft,zero_humidity_pct,zero_pressure_inHg,zero_wind_mph,zero_wind_dir_deg,zero_use_da,zero_da_ft,default,notes\nSig Cross + Mark 5HD,Sig Cross 18in,Leupold Mark 5HD FFP PR2-MIL,MIL_PR2,MIL,0.1,30,3.6,18,1.5,6.5 Creedmoor,Barnes 120gr TTSX BT,120,0.264,1.247,0.412,G1,2910,18,8,RH,YES,0,0,500,100,59,0,50,,0,90,no,0,yes,Mag 3.6-18x assumed: the 30 MIL elevation travel matches the Mark 5HD 3.6-18x44 (5-25x56 is 35 MIL). Edit mag_min/mag_max if different.\nSig 556 SWAT + Tango-MSR 1-10x28,Sig 556 SWAT 16in,Sig Tango-MSR 1-10x28 SFP BDC10,BDC10,MOA,0.5,50,1,10,3,5.56x45 NATO,Barnes 62gr TSX BT,62,0.224,0.942,0.287,G1,3000,16,7,RH,YES,0,0,500,100,59,0,50,,0,90,no,0,no,\n";/*END_EMBEDDED_SETUPS_CSV*/
 /*EMBEDDED_BULLETS_CSV*/var EMBEDDED_BULLETS_CSV = "caliber,name,manufacturer,bullet,weight_gr,mv_fps,bc,drag_model,diameter_in,length_in,notes\n6.5 Creedmoor,Barnes 120gr TTSX BT,Barnes,TTSX BT,120,2910,0.412,G1,0.264,1.247,\n5.56x45 NATO,Barnes 62gr TSX BT,Barnes,TSX BT,62,3000,0.287,G1,0.224,0.942,\n5.56x45 NATO,Barnes 69gr Harvest Collection,Barnes,Game ,69,3000,0.37,G1,0.224,0.984,\n5.56x45 NATO,SigSauer 77gr Marksman,SigSauer,Match Grade,77,2750,0.362,G1,0.224,0.996,\n5.56x45 NATO,Federal AM Eagle 55gr,Federal,FF,55,3240,0.269,G1,0.224,0.735,\n6.5 Creedmoor,41.5,Barnes,LRX BT,127,2791,0.468,G1,0.264,1.402,\n6.5 Creedmoor,41.3,Barnes,LRX BT,127,2780,0.468,G1,0.264,1.402,\n6.5 Creedmoor,41.1,Barnes,LRX BT,127,2769,0.468,G1,0.264,1.402,\n6.5 Creedmoor,40.9,Barnes,LRX BT,127,2758,0.468,G1,0.264,1.402,\n6.5 Creedmoor,40.7,Barnes,LRX BT,127,2747,0.468,G1,0.264,1.402,\n6.5 Creedmoor,40.5,Barnes,LRX BT,127,2736,0.468,G1,0.264,1.402,\n6.5 Creedmoor,40.3,Barnes,LRX BT,127,2725,0.468,G1,0.264,1.402,\n6.5 Creedmoor,40.1,Barnes,LRX BT,127,2714,0.468,G1,0.264,1.402,\n6.5 Creedmoor,39.9,Barnes,LRX BT,127,2703,0.468,G1,0.264,1.402,\n6.5 Creedmoor,39.7,Barnes,LRX BT,127,2692,0.468,G1,0.264,1.402,\n6.5 Creedmoor,39.5,Barnes,LRX BT,127,2681,0.468,G1,0.264,1.402,\n6.5 Creedmoor,39.3,Barnes,LRX BT,127,2670,0.468,G1,0.264,1.402,\n6.5 Creedmoor,39.1,Barnes,LRX BT,127,2659,0.468,G1,0.264,1.402,\n6.5 Creedmoor,38.9,Barnes,LRX BT,127,2648,0.468,G1,0.264,1.402,\n6.5 Creedmoor,38.7,Barnes,LRX BT,127,2637,0.468,G1,0.264,1.402,\n6.5 Creedmoor,38.5,Barnes,LRX BT,127,2626,0.468,G1,0.264,1.402,\n6.5 Creedmoor,38.3,Barnes,LRX BT,127,2615,0.468,G1,0.264,1.402,";/*END_EMBEDDED_BULLETS_CSV*/
 
 function parseCSV(text) {
@@ -1726,8 +1776,9 @@ function sameVals(cur, v) {
   }
   return true;
 }
-function applyProfile(v) {
+function applyProfile(v, prof) {
   if (!v) return;
+  if (prof) setActiveDef(prof);
   v = withFallback(v);
   PROFILE_FIELDS.forEach(function(id) {
     var el = $(id); if (!el || !(id in v)) return;
@@ -1835,7 +1886,7 @@ function initProfiles() {
   // First run with no default chosen: use the setup marked default=yes in setups.csv.
   var def = findProfile(profiles.defaultId);
   if (!def) def = startupDefault();
-  if (def) { applyProfile(def.values); profiles.selectedId = def.id; }
+  if (def) { applyProfile(def.values, def); profiles.selectedId = def.id; }
   renderProfileSelect();
   if (!store.ok) profileMsg('Profiles work, but storage is blocked in this browser — they last only until the page closes. Use Export to keep them.', true);
   document.addEventListener('input', function() { userTouched = true; }, true);
@@ -1848,12 +1899,12 @@ function initProfiles() {
       var clean = prev && prev.builtin && sameVals(captureProfile(), prev.values);
       setBuiltins(list, 'setups.csv');
       var now = findProfile(profiles.selectedId);
-      if (clean && now && now.builtin) applyProfile(now.values);
+      if (clean && now && now.builtin) applyProfile(now.values, now);
       else if (!prev && !userTouched) {
         var d = findProfile(profiles.defaultId);
         if (!d) d = startupDefault();
-        if (d) { applyProfile(d.values); profiles.selectedId = d.id; }
-      }
+        if (d) { applyProfile(d.values, d); profiles.selectedId = d.id; }
+      } else if (now && now.builtin) setActiveDef(now);   // setups.csv changed under edits: compare against the new defaults
       renderProfileSelect();
     }).catch(function() { /* keep the embedded built-ins */ });
   }
@@ -1861,7 +1912,7 @@ function initProfiles() {
   $('profileSel').addEventListener('change', function() {
     var p = findProfile(this.value);
     profiles.selectedId = p ? p.id : null;
-    if (p) { applyProfile(p.values); profileMsg('Loaded "' + p.name + '"' + (p.builtin ? ' (built-in from ' + profiles.src + ')' : '') + '.' + (p.notes ? ' Note: ' + p.notes : '')); }
+    if (p) { applyProfile(p.values, p); profileMsg('Loaded "' + p.name + '"' + (p.builtin ? ' (built-in from ' + profiles.src + ')' : '') + '.' + (p.notes ? ' Note: ' + p.notes : '')); }
     saveProfiles(); renderProfileSelect();
   });
   function saveAs(suggest) {
@@ -1873,6 +1924,7 @@ function initProfiles() {
     var p = same || { id: newId(), name: name };
     p.name = name; p.values = captureProfile();
     if (!same) profiles.list.push(p);
+    setActiveDef(p);
     if (profiles.defaultId === 'b:' + name.toLowerCase()) profiles.defaultId = p.id;
     profiles.selectedId = p.id; saveProfiles(); renderProfileSelect();
     profileMsg((same ? 'Replaced' : 'Saved new profile') + ' "' + name + '".' + storageNote());
@@ -1880,7 +1932,7 @@ function initProfiles() {
   $('btnProfSave').addEventListener('click', function() {
     var p = findProfile(profiles.selectedId); if (!p) return;
     if (p.builtin) { saveAs(p.name); return; }   // built-ins live in setups.csv; save a personal copy instead
-    p.values = captureProfile(); saveProfiles(); renderProfileSelect();
+    p.values = captureProfile(); setActiveDef(p); saveProfiles(); renderProfileSelect();
     profileMsg('Saved "' + p.name + '".' + storageNote());
   });
   $('btnProfSaveAs').addEventListener('click', function() {
@@ -1963,6 +2015,58 @@ function initProfiles() {
   document.addEventListener('change', function(e) { if (PROFILE_FIELDS.indexOf(e.target.id) >= 0) setTimeout(renderProfileSelect, 0); });
 }
 
+
+/* =====================================================================
+   Deviation from the setup default: the active setup's default values are kept as a snapshot
+   (activeDef). Every rifle / load / zero input that differs gets an amber highlight + "default: X" hint;
+   a different bullet gets a red-orange highlight and the note "Default Bullet not selected".
+   Shooting conditions are not part of this. Numbers are compared with a tolerance.
+   ===================================================================== */
+var activeDef = null;
+function setActiveDef(p) { activeDef = p ? { id: p.id, name: p.name, values: withFallback(JSON.parse(JSON.stringify(p.values))) } : null; }
+function devEqual(a, b) {
+  if (typeof a === 'boolean' || typeof b === 'boolean') return !!a === !!b;
+  a = String(a == null ? '' : a).trim(); b = String(b == null ? '' : b).trim();
+  if (a === b) return true;
+  var na = parseFloat(a), nb = parseFloat(b);
+  if (a !== '' && b !== '' && isFinite(na) && isFinite(nb)) return Math.abs(na - nb) <= 1e-6 + 1e-6 * Math.max(Math.abs(na), Math.abs(nb));
+  return a.toLowerCase() === b.toLowerCase();
+}
+function devHintText(el, dv) {
+  if (el.type === 'checkbox') return 'default: ' + (dv ? 'on' : 'off');
+  if (el.tagName === 'SELECT') { for (var i = 0; i < el.options.length; i++) if (el.options[i].value === String(dv)) return 'default: ' + el.options[i].textContent; }
+  var t = String(dv == null ? '' : dv).trim();
+  return 'default: ' + (t === '' ? '(blank)' : t);
+}
+function refreshDeviation() {
+  var cur = findProfile(profiles.selectedId);
+  if (cur && (!activeDef || activeDef.id !== cur.id)) setActiveDef(cur);
+  var n = 0, bulletOff = false;
+  PROFILE_FIELDS.forEach(function(id) {
+    var el = $(id); if (!el) return;
+    var holder = el.type === 'checkbox' ? el.closest('label') : el;
+    var cv = el.type === 'checkbox' ? el.checked : el.value;
+    var dev = !!(activeDef && (id in activeDef.values) && !devEqual(cv, activeDef.values[id]));
+    var isB = dev && id === 'style';
+    if (isB) bulletOff = true;
+    if (dev) n++;
+    holder.classList.toggle('dv-chg', dev);
+    el.classList.toggle('dv-bullet', isB);
+    var after = (el.closest('.stepper') || holder);
+    var hint = after.parentNode.querySelector('.def-hint[data-for="' + id + '"]');
+    if (dev) {
+      var t = devHintText(el, activeDef.values[id]);
+      if (!hint) { var dt = el.closest('details'); if (dt && dt.id !== 'rifleDetails' && !dt.open) dt.open = true;   // show a changed field that sits inside a collapsed section
+        hint = document.createElement('small'); hint.className = 'def-hint'; hint.setAttribute('data-for', id); after.parentNode.insertBefore(hint, after.nextSibling); }
+      if (hint.textContent !== t) hint.textContent = t;
+    } else if (hint) hint.remove();
+  });
+  var note = $('bulletDefNote');
+  if (note) { note.hidden = !bulletOff; if (bulletOff) $('bulletDefName').textContent = '(default: ' + (activeDef.values.style || '—') + ')'; }
+  var b = $('devBadge');
+  if (b) { b.hidden = !(activeDef && n > 0); if (!b.hidden) b.textContent = n + ' change' + (n === 1 ? '' : 's') + ' from default'; b.title = activeDef ? 'vs "' + activeDef.name + '"' : ''; }
+}
+
 /* =====================================================================
    Bullet library (bullets.csv): loads offered in the compare ammo slots.
    Loaded like setups.csv: fetched next to index.html when online, embedded copy offline (file://).
@@ -2039,6 +2143,17 @@ function pickBulletToSlot(i, b) {
   s.diameter = b.diameter_in; s.blen = b.length_in;
   saveCompare(); renderSlots(); $('slot' + i).open = true; scheduleUpdate();
 }
+// Main Rifle & Load: fill the zero load from the bullet library (caliber is left as it is)
+function pickBulletMain(b) {
+  var map = { style: bulletLabel(b, false), weight: b.weight_gr, mv: b.mv_fps, bc: b.bc, dragModel: b.drag_model, diameter: b.diameter_in, blen: b.length_in };
+  Object.keys(map).forEach(function(id) {
+    var el = $(id); if (!el) return;
+    el.value = map[id];
+    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  refreshDeviation();
+  profileMsg('Picked "' + bulletLabel(b, false) + '": weight, MV, BC, drag model, diameter and length filled in.');
+}
 function setBullets(list, src, imported) { bullets.list = list; bullets.src = src; bullets.imported = !!imported; bulOptsKey = ''; }
 function initBullets() {
   try { setBullets(csvToBullets(EMBEDDED_BULLETS_CSV), 'built into the app'); } catch (e) { setBullets([], 'none'); }
@@ -2054,6 +2169,10 @@ function initBullets() {
     }).catch(function() { /* keep the embedded / imported list */ });
   }
   refreshBulletLists(true);
+  $('mainBullet').addEventListener('change', function() {
+    var b = this.value !== '' ? bullets.list[+this.value] : null; this.value = '';
+    if (b) pickBulletMain(b);
+  });
   $('btnBulCsvExport').addEventListener('click', function() {
     if (!bullets.list.length) { profileMsg('No bullets to export.', true); return; }
     if (downloadText('bullets.csv', bulletsToCSV(bullets.list), 'text/csv')) profileMsg('Exported ' + bullets.list.length + ' bullet(s) as bullets.csv (' + bullets.src + '). Upload it to the app folder on GitHub to make it the bullet list on every device.');
@@ -2087,12 +2206,12 @@ var CMP_KEY = 'dopeChartTool.compare.v1';
 var CMP_COLORS = ['#ffffff', '#E69F00', '#56B4E9', '#009E73', '#F0E442', '#CC79A7'];   // white + Okabe-Ito (colorblind-safe)
 var CMP_DASH = [[], [], [9, 4], [3, 3], [12, 4, 3, 4], [6, 3]];
 var CMP_FIELDS = ['name', 'weight', 'mv', 'bc', 'model', 'diameter', 'blen'];
-var cmp = { on: false, wind: 0, slots: [] };
+var cmp = { on: false, wind: 0, slots: [], mag: 0, magKey: '' };
 function emptySlot() { return { name: '', weight: '', mv: '', bc: '', model: 'G1', diameter: '', blen: '' }; }
 function loadCompare() {
   try {
     var o = JSON.parse(store.get(CMP_KEY) || 'null');
-    if (o && typeof o === 'object') { cmp.on = !!o.on; cmp.wind = isFinite(+o.wind) ? +o.wind : 0; cmp.slots = Array.isArray(o.slots) ? o.slots : []; }
+    if (o && typeof o === 'object') { cmp.on = !!o.on; cmp.wind = isFinite(+o.wind) ? +o.wind : 0; cmp.slots = Array.isArray(o.slots) ? o.slots : []; cmp.mag = isFinite(+o.mag) ? +o.mag : 0; cmp.magKey = typeof o.magKey === 'string' ? o.magKey : ''; }
   } catch (e) {}
   for (var i = 0; i < 5; i++) { var s = cmp.slots[i] || {}, c = emptySlot(); CMP_FIELDS.forEach(function(k) { if (k in s && s[k] != null) c[k] = String(s[k]); }); cmp.slots[i] = c; }
   cmp.slots.length = 5;
@@ -2186,6 +2305,14 @@ function initCompare() {
   $('cmpWind').addEventListener('input', function() { cmp.wind = Math.max(0, num('cmpWind', 0)); saveCompare(); });
   $('cmpRange').addEventListener('input', function() { var v = String(this.value).trim(); if (v === '') return; $('sRange').value = v; save(); cmpFitKey = null; scheduleUpdate(); });
   $('cmpRetSlider').addEventListener('input', function() { setCmpRange(this.value); });
+  $('cmpMagSlider').addEventListener('input', function() { cmp.mag = +this.value; saveCompare(); syncMagUI(); drawCmpReticle(); });
+  [].forEach.call(document.querySelectorAll('[data-cmp-mag]'), function(b) {
+    b.addEventListener('click', function() {
+      var mr = scopeMagRange(), cur = cmpMagNow(), st = +b.getAttribute('data-cmp-mag');
+      cmp.mag = clamp(st > 0 ? Math.floor(cur + 1e-6) + 1 : Math.ceil(cur - 1e-6) - 1, mr.min, mr.max);
+      saveCompare(); syncMagUI(); drawCmpReticle();
+    });
+  });
   [].forEach.call(document.querySelectorAll('[data-cmp-step]'), function(b) {
     b.addEventListener('click', function() {
       var cur = Math.round(num('sRange', 0)), st = +b.getAttribute('data-cmp-step');
@@ -2202,6 +2329,33 @@ function syncBaseSelect() {
   var ps = $('profileSel'), cb = $('cmpBase');
   if (cb.innerHTML !== ps.innerHTML) cb.innerHTML = ps.innerHTML;
   cb.value = ps.value;
+}
+/* Scope magnification range for the compare reticle: the mag_min / mag_max fields (setups.csv), else read from the
+   scope name ("... 1-10x28"), else a default for the reticle. */
+function scopeMagRange() {
+  var mn = num('magMin', 0), mx = num('magMax', 0), src = 'fields';
+  if (!(mn > 0 && mx >= mn)) {
+    var m = /(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*x/i.exec($('scope').value || '');
+    if (m && +m[1] > 0 && +m[2] >= +m[1]) { mn = +m[1]; mx = +m[2]; src = 'name'; } else { mn = retType() === 'BDC10' ? 1 : 3.6; mx = retType() === 'BDC10' ? 10 : 18; src = 'default'; }
+  }
+  return { min: mn, max: mx, src: src };
+}
+function fmtMag(m) { return Math.abs(m - Math.round(m)) < 0.05 ? String(Math.round(m)) : m.toFixed(1); }
+function cmpMagNow() {
+  var mr = scopeMagRange(), key = retType() + '|' + mr.min + '|' + mr.max;
+  if (cmp.magKey !== key || !(cmp.mag > 0)) { cmp.magKey = key; cmp.mag = clamp(10, mr.min, mr.max); saveCompare(); }   // start at 10x (where the BDC10 marks are true), kept inside the scope's range
+  return clamp(cmp.mag, mr.min, mr.max);
+}
+function syncMagUI() {
+  var mr = scopeMagRange(), mag = cmpMagNow(), sl = $('cmpMagSlider'), sfp = retType() === 'BDC10', k = 10 / mag;
+  if (+sl.min !== mr.min) sl.min = mr.min;
+  if (+sl.max !== mr.max) sl.max = mr.max;
+  if (document.activeElement !== sl) sl.value = mag;
+  $('cmpMagLbl').textContent = 'Mag ' + fmtMag(mag) + '×';
+  var rng = 'Scope ' + fmtMag(mr.min) + '–' + fmtMag(mr.max) + '×' + (mr.src === 'default' ? ' (assumed; set Scope magnification in Rifle & Load)' : '') + ' ';
+  $('cmpMagNote').textContent = sfp
+    ? rng + '(SFP): the reticle stays the same size while the target and the dots grow with magnification. The BDC10 marks are only true at 10×' + (Math.abs(k - 1) > 0.005 ? '; at ' + fmtMag(mag) + '× each mark = its MOA × ' + k.toFixed(2) + ' (the labels show that effective MOA).' : '.')
+    : rng + '(FFP): the reticle and the dots scale together, so the marks are true at every magnification.';
 }
 function cmpLoads(rf) {
   var loads = [{ name: ($('style').value.trim() || 'Setup load'), base: true, w: rf.w, d: rf.d, len: rf.len, bc: rf.bc, model: rf.model, v0: rf.mv, color: CMP_COLORS[0], dash: CMP_DASH[0], idx: 0 }];
@@ -2248,7 +2402,7 @@ function renderCompare(R, rf, zc, atmZ, zero, wZ, maxYd) {
   var rows = loads.map(function(L) {
     var p = L.F.drop[R], v = L.F.vel[R], t = L.F.tof[R];
     var sw = '<span class="cmp-sw' + (L.dash.length ? ' dashed' : '') + '" style="background:' + L.color + '"></span>';
-    var sg = isFinite(L.sg) ? '<small class="' + (L.sg < 1.4 ? 'bad' : '') + '">SG ' + L.sg.toFixed(2) + '</small>' : '<small>SG —</small>';
+    var sg = '<small class="spin spin-' + (isFinite(L.sg) ? spinLvl(L.sg) : 'y') + '">Spin ' + spinTxt(L.sg) + '</small>';
     var nameCell = '<td class="cn">' + sw + escHtml(L.name) + (L.base ? ' <small>base</small>' : '') + '<br>' + sg + '</td>';
     if (!isFinite(p)) return '<tr>' + nameCell + '<td colspan="6" style="text-align:left">does not reach ' + R + ' yd</td></tr>';
     var d = p - b0;
@@ -2266,16 +2420,16 @@ function renderCompare(R, rf, zc, atmZ, zero, wZ, maxYd) {
       wcell = (lat > 0 ? '→ ' : lat < 0 ? '← ' : '') + Math.abs(lat).toFixed(1) + '"<br><small>' + (wc === 0 ? '0 clk' : 'hold/dial ' + (wc > 0 ? 'L ' : 'R ') + Math.abs(wc)) + '</small>';
     }
     return '<tr>' + nameCell +
-      '<td>' + (L.base ? '<small>—</small>' : (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2) + '"') + '</td>' +
-      '<td>' + (p >= 0 ? '+' : '−') + Math.abs(p).toFixed(2) + '"</td>' +
-      '<td class="dial">' + dial + '</td>' +
-      '<td>' + fmtInt(v) + '<br><small>' + (L.w > 0 ? fmtInt(L.w * v * v / 450437) + ' ft-lb' : '— ft-lb') + '</small></td>' +
-      '<td>' + wcell + '</td>' +
-      '<td>' + (isFinite(t) ? t.toFixed(2) : '—') + '</td></tr>';
+      '<td data-label="vs base">' + (L.base ? '<small>—</small>' : (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2) + '"') + '</td>' +
+      '<td data-label="Path">' + (p >= 0 ? '+' : '−') + Math.abs(p).toFixed(2) + '"</td>' +
+      '<td class="dial" data-label="Dial">' + dial + '</td>' +
+      '<td data-label="fps / energy">' + fmtInt(v) + '<br><small>' + (L.w > 0 ? fmtInt(L.w * v * v / 450437) + ' ft-lb' : '— ft-lb') + '</small></td>' +
+      '<td data-label="Wind ' + windMph + ' mph →3:00">' + wcell + '</td>' +
+      '<td data-label="TOF s">' + (isFinite(t) ? t.toFixed(2) : '—') + '</td></tr>';
   }).join('');
   $('cmpTable').innerHTML = '<table class="data cmp"><thead><tr><th>Load @ ' + R + ' yd</th><th>vs base</th><th>Path</th><th>Dial</th><th>fps<br><small>energy</small></th><th>Wind ' + windMph + '<br><small>mph →3:00</small></th><th>TOF s</th></tr></thead><tbody>' + rows + '</tbody></table>';
-  var warns = loads.filter(function(L) { return isFinite(L.sg) && L.sg < 1.4; }).map(function(L) {
-    return '⚠ ' + escHtml(L.name) + ': stability SG ' + L.sg.toFixed(2) + ' with 1:' + rf.twist + ' twist (under 1.4 — may not stabilize fully; check accuracy).';
+  var warns = loads.filter(function(L) { return isFinite(L.sg) && spinLvl(L.sg) !== 'g'; }).map(function(L) {
+    return '⚠ ' + escHtml(L.name) + ': ' + spinSpan(L.sg, 'Spin ') + ' with 1:' + rf.twist + ' twist (' + (spinLvl(L.sg) === 'r' ? 'under 1.0 — may not stabilize; check accuracy' : 'under 1.5 — marginal') + ').';
   });
   $('cmpWarn').innerHTML = warns.length ? '<div class="warn">' + warns.join('<br>') + '</div>' : '';
   // reticle dots
@@ -2288,6 +2442,7 @@ function renderCompare(R, rf, zc, atmZ, zero, wZ, maxYd) {
   var ry = $('cmpRetYd'); if (ry) ry.textContent = R >= 1 ? R + ' yd' : '';
   $('cmpRetSlider').max = Math.max(rf.maxR, 100);
   if (document.activeElement !== $('cmpRetSlider')) $('cmpRetSlider').value = clamp(R, 0, Math.max(rf.maxR, 100));
+  syncMagUI();
   drawCmpReticle();
   cmpFitLoads = loads;
   var fk = JSON.stringify([R, state.zeroYd, loads.map(function(L) { return [L.name, L.v0, L.bc, L.model]; })]);
@@ -2382,7 +2537,6 @@ function drawCmpDots(ctx, w, h, cx, cy, scale, zoom, unit, fpx) {
 function drawCmpReticle() {
   var c = $('cmpReticle'); if (!c || !c.offsetParent) return;
   var ctx = c.getContext('2d');
-  var zoom = num('retZoom', 1);
   var dpr = window.devicePixelRatio || 1;
   var cw = Math.max(120, Math.round(c.clientWidth * dpr)), ch = Math.max(100, Math.round(c.clientHeight * dpr));
   if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
@@ -2393,9 +2547,23 @@ function drawCmpReticle() {
   var fpx = clamp((w / dpr) / 24, 13, 20) * dpr;
   ctx.clearRect(0, 0, w, h); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
   ctx.save(); ctx.translate(cx, cy);
-  var scale = bdc ? drawBDC10(ctx, w, h, cy, zoom, unit, fpx) : drawPR2(ctx, w, h, cy, zoom, unit, fpx);
-  drawCmpDots(ctx, w, h, cx, cy, scale, zoom, unit, fpx);
-  drawLaserX(ctx, w, h, cx, cy, scale, zoom, unit, fpx, Math.round(num('sRange', 0)));
+  // Magnification. Dots and the laser X live on the target image, so they use dotScale (px per mil of the image).
+  // SFP (BDC10): the reticle keeps its on-screen size (marks true at 10x); the image grows with mag -> dotScale = scale x mag / 10.
+  // FFP (PR2): reticle and image scale together -> dotScale = reticle scale.
+  var mr = scopeMagRange(), mag = cmpMagNow(), scale, dotScale, zoomEff;
+  if (bdc) {
+    zoomEff = 1.5;
+    scale = drawBDC10(ctx, w, h, cy, zoomEff, unit, fpx, { mag: mag, k: 10 / mag });
+    dotScale = scale * mag / 10;
+  } else {
+    zoomEff = Math.max(0.35, 3.0 * mag / mr.max);   // top of the scope's range = 3x view, scaled down in proportion
+    ret1mil = true; scale = drawPR2(ctx, w, h, cy, zoomEff, unit, fpx); ret1mil = false;
+    dotScale = scale;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    retLabel(ctx, 'PR2-MIL · FFP · ' + fmtMag(mag) + '×', -w / 2 + fpx * 0.4, -cy + fpx * 0.75, fpx * 0.72, '#d8f3ff');
+  }
+  drawCmpDots(ctx, w, h, cx, cy, dotScale, zoomEff, unit, fpx);
+  drawLaserX(ctx, w, h, cx, cy, dotScale, zoomEff, unit, fpx, Math.round(num('sRange', 0)));
   ctx.restore();
 }
 /* Hidden: 5 taps on the title within about 3 s. Normal single taps keep their default behavior. */

@@ -132,6 +132,7 @@ Notes
 | `units` | Turret / readout units: `MIL` or `MOA` (true MOA, 1.047 in @ 100 yd) | MOA |
 | `click_value` | One turret click, in `units` | 0.1 (MIL) / 0.25 or 0.5 (MOA) |
 | `elev_travel` | Elevation you can dial up from zero, in `units` | 30 |
+| `mag_min`, `mag_max` | Scope magnification range (×). Sets the range of the **Mag** zoom in Compare ammo. Leave empty to read it from the scope name (e.g. `1-10x28`) | 1 and 10 |
 | `sight_height_in` | Center of bore to center of scope, inches | 2.6 |
 | `caliber` | Cartridge (text) | 5.56x45 NATO |
 | `bullet` | Bullet (text) | Barnes 62gr TSX BT |
@@ -189,3 +190,11 @@ The app checks for a fresh `bullets.csv` when online and keeps a copy for offlin
 | `diameter_in` | Bullet diameter, inches | `0.264` |
 | `length_in` | Bullet length, inches (used for the stability check; may be empty) | `1.402` |
 | `notes` | Anything; not used by the app | `Current Sig Cross load` |
+
+## Round 17 changes (Compare ammo, main screen)
+
+- **Spin** replaces "SG" everywhere (compare table, main-screen note). Colors: red under 1.0, yellow 1.0 to 1.49, green 1.5 and up (judged on the 2-decimal value shown).
+- **Compare table on a phone** (under 700 px wide) shows one card per load instead of a wide table, so nothing scrolls sideways.
+- **Compare reticle magnification** (Mag slider with − / +) is limited to the scope's range (`mag_min` / `mag_max` in setups.csv, or the scope name). SFP scopes (BDC10): the reticle stays the same size, the target and dots grow, and the BDC marks are true only at 10× (labels show the effective MOA = MOA × 10 / mag). FFP scopes (PR2-MIL): reticle and dots scale together.
+- **Pick a bullet…** is also in Rifle & Load (same `bullets.csv`, current caliber first). It fills the bullet name, weight, MV, BC, drag model, diameter and length.
+- **Default highlighting:** every rifle / load / zero input that differs from the selected setup's default gets an orange box and a "default: X" hint, with an "N changes from default" badge by the profile list. A different bullet gets a red-orange box and the note "Default Bullet not selected". **Reset to defaults** and loading a setup go back to that setup's values (setups.csv, or your saved profile of the same name). Shooting conditions are not part of this.
