@@ -43,7 +43,8 @@
   table.cmp { font-size:.76rem; }
   table.cmp td, table.cmp th { padding:5px 5px; line-height:1.25; vertical-align:middle; }
   table.data.cmp td.cn, table.data.cmp th:first-child { text-align:left; white-space:normal; min-width:88px; }
-  table.cmp small { opacity:.7; font-size:.66rem; } table.cmp small.bad { color:#ff7043; opacity:1; font-weight:700; }
+  table.cmp small { opacity:.7; font-size:.66rem; }
+  table.cmp td.dial { white-space:nowrap; } table.cmp td.dial small.sub { opacity:.85; } table.cmp td.dial small.half { opacity:.8; font-style:italic; } table.cmp small.bad { color:#ff7043; opacity:1; font-weight:700; }
   #cmpTable { max-height:none; }
   .slot { border:1px solid var(--border); border-radius:6px; margin-top:6px; padding:0 8px; background:#12202e; }
   .slot > summary { min-height:44px; font-size:.8rem; }
@@ -555,7 +556,7 @@
       </div>
       <input id="cmpRetRange" type="hidden" value="200">
       <div class="ctrl-row cmp-laser-row"><button type="button" class="laser-btn" id="btnLaserCmp" aria-pressed="false" title="Show where a laser straight down the bore would land">✕ Laser</button><span class="laser-read" id="laserReadCmp" aria-live="polite"></span></div>
-      <div class="note">Each dot = where that load hits at the target range, same rifle and scope at zero, zero conditions, with the compare crosswind. Callout = clicks to dial from zero to bring it on target (↑ UP / ↓ DOWN, ← LEFT / → RIGHT). Colors match the chart and table; the white ringed dot is the baseline.</div>
+      <div class="note">Each dot = where that load hits at the target range, same rifle and scope at zero, zero conditions, with the compare crosswind. Callout = whole clicks to dial from zero to bring it on target: elevation (↑ UP / ↓ DOWN) · windage (← LEFT / → RIGHT); windage is left out when it is 0, so ↑1 means dial up 1 click. ✓ = the baseline. Colors match the chart and table; the white ringed dot is the baseline.</div>
     </div>
   </section>
 
@@ -2252,16 +2253,22 @@ function renderCompare(R, rf, zc, atmZ, zero, wZ, maxYd) {
     if (!isFinite(p)) return '<tr>' + nameCell + '<td colspan="6" style="text-align:left">does not reach ' + R + ' yd</td></tr>';
     var d = p - b0;
     var e = -toMil(p, R), ec = Math.round(e / cv);
-    var dial = ec === 0 ? '<b>0</b> <small>no change</small>' : '<b>' + (ec > 0 ? '↑ UP ' : '↓ DOWN ') + Math.abs(ec) + '</b><br><small>' + (Math.abs(e) * uf).toFixed(2) + ' ' + U + '</small>';
+    // Dial: exact fractional clicks (from the same path number as vs base) + the rounded whole-click dial
+    var ex = e / cv, aex = Math.abs(ex), moaTxt = (Math.abs(e) * uf).toFixed(2) + ' ' + U;
+    var dial;
+    if (L.base) dial = Math.abs(p) < 0.005 ? '<b>✓</b> <small>on zero</small>' : '<b>' + (ex > 0 ? '↑ ' : '↓ ') + aex.toFixed(2) + ' clk</b><br><small>' + moaTxt + '</small>';
+    else if (aex < 0.005) dial = '<b>0</b> <small>same as base</small><br><small>' + moaTxt + '</small>';
+    else dial = '<b>' + (ex > 0 ? '↑' : '↓') + ' ' + aex.toFixed(2) + ' clk</b><br><small class="sub">' +
+      (ec === 0 ? '<span class="half">under ½ click</span>' : 'dial ' + (ec > 0 ? 'UP ' : 'DOWN ') + Math.abs(ec)) + '</small><br><small>' + moaTxt + '</small>';
     var wcell = '—';
     if (L.D && isFinite(L.D.lat[R])) {
       var lat = L.D.lat[R], wm = toMil(lat, R), wc = Math.round(wm / cv);
       wcell = (lat > 0 ? '→ ' : lat < 0 ? '← ' : '') + Math.abs(lat).toFixed(1) + '"<br><small>' + (wc === 0 ? '0 clk' : 'hold/dial ' + (wc > 0 ? 'L ' : 'R ') + Math.abs(wc)) + '</small>';
     }
     return '<tr>' + nameCell +
-      '<td>' + (L.base ? '<small>—</small>' : (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(1) + '"') + '</td>' +
-      '<td>' + (p >= 0 ? '+' : '−') + Math.abs(p).toFixed(1) + '"</td>' +
-      '<td>' + dial + '</td>' +
+      '<td>' + (L.base ? '<small>—</small>' : (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2) + '"') + '</td>' +
+      '<td>' + (p >= 0 ? '+' : '−') + Math.abs(p).toFixed(2) + '"</td>' +
+      '<td class="dial">' + dial + '</td>' +
       '<td>' + fmtInt(v) + '<br><small>' + (L.w > 0 ? fmtInt(L.w * v * v / 450437) + ' ft-lb' : '— ft-lb') + '</small></td>' +
       '<td>' + wcell + '</td>' +
       '<td>' + (isFinite(t) ? t.toFixed(2) : '—') + '</td></tr>';
@@ -2310,7 +2317,13 @@ function drawCmpDots(ctx, w, h, cx, cy, scale, zoom, unit, fpx) {
   groups.forEach(function(g) {
     g.labels = g.items.map(function(it) {
       var d = it.d;
-      var t = (d.eC > 0 ? '↑' : d.eC < 0 ? '↓' : '') + Math.abs(d.eC) + ' ' + (d.wC > 0 ? '←' : d.wC < 0 ? '→' : '') + Math.abs(d.wC) + (it.off ? ' off' : '');
+      // elevation and windage clicks kept apart with ' · ' so '↑1' + '0' can never read as '10';
+      // windage omitted when 0; baseline = ✓ (or its own clicks if it is off zero at this range)
+      var parts = [];
+      if (d.eC !== 0) parts.push((d.eC > 0 ? '↑' : '↓') + Math.abs(d.eC));
+      if (d.wC !== 0) parts.push((d.wC > 0 ? '←' : '→') + Math.abs(d.wC));
+      var t = d.base && !parts.length ? '✓' : (parts.length ? parts.join(' · ') : '0');
+      t += it.off ? ' off' : '';
       return { it: it, t: t, w: ctx.measureText(t).width };
     });
     g.h = g.labels.length * lh; g.w = Math.max.apply(null, g.labels.map(function(l) { return l.w; }));
