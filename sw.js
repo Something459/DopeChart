@@ -1,7 +1,7 @@
 // Service worker for the Dope Chart Tool (GitHub Pages / any http(s) host).
-// To force a refresh after an update you can bump CACHE_VERSION, but index.html and setups.csv are
+// To force a refresh after an update you can bump CACHE_VERSION, but index.html, setups.csv and bullets.csv are
 // checked network-first, so new versions are normally picked up automatically.
-var CACHE_VERSION = 'v10';
+var CACHE_VERSION = 'v11';
 var CACHE_NAME = 'dope-chart-' + CACHE_VERSION;
 
 // Relative to the service worker's own location, so it works in a repo subfolder.
@@ -10,6 +10,7 @@ var PRECACHE = [
   './index.html',
   './manifest.webmanifest',
   './setups.csv',
+  './bullets.csv',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -34,9 +35,9 @@ self.addEventListener('activate', function (event) {
   );
 });
 
-// setups.csv (the built-in rifle setups) is also network-first, so edits uploaded to GitHub show up on the next open.
+// setups.csv (the built-in rifle setups) and bullets.csv (the bullet library) are also network-first, so edits uploaded to GitHub show up on the next open.
 function isNetworkFirst(request, url) {
-  return isPage(request, url) || url.pathname.endsWith('/setups.csv');
+  return isPage(request, url) || url.pathname.endsWith('/setups.csv') || url.pathname.endsWith('/bullets.csv');
 }
 
 function isPage(request, url) {
@@ -51,7 +52,7 @@ self.addEventListener('fetch', function (event) {
 
   if (isNetworkFirst(request, url)) {
     // Network-first: get the latest index.html / setups.csv when online, fall back to the cached copy offline.
-    var key = isPage(request, url) ? './index.html' : './setups.csv';
+    var key = isPage(request, url) ? './index.html' : (url.pathname.endsWith('/bullets.csv') ? './bullets.csv' : './setups.csv');
     event.respondWith(
       fetch(request).then(function (response) {
         if (response && response.ok) {

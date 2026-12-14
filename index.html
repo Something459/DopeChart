@@ -49,7 +49,8 @@
   .slot { border:1px solid var(--border); border-radius:6px; margin-top:6px; padding:0 8px; background:#12202e; }
   .slot > summary { min-height:44px; font-size:.8rem; }
   .slot-sum { display:flex; align-items:center; min-width:0; overflow:hidden; text-overflow:ellipsis; }
-  .slot-top { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; margin-bottom:6px; }
+  .slot-top { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:6px; margin-bottom:6px; }
+  .slot-top select { min-height:44px; min-width:0; }
   .slot-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:4px 6px; padding-bottom:8px; }
   .slot-grid label { font-size:.7rem; }
   .topbar { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap; }
@@ -295,9 +296,12 @@
             <button type="button" class="sec" id="btnCsvExport">Export CSV</button>
             <button type="button" class="sec" id="btnCsvImport">Import CSV</button>
             <input type="file" id="profFile" accept=".json,application/json" hidden>
+            <button type="button" class="sec" id="btnBulCsvExport">Export bullets CSV</button>
+            <button type="button" class="sec" id="btnBulCsvImport">Import bullets CSV</button>
             <input type="file" id="csvFile" accept=".csv,text/csv,text/plain" hidden>
+            <input type="file" id="bulCsvFile" accept=".csv,text/csv,text/plain" hidden>
           </div>
-          <div class="note" id="profileMsg">A profile saves the rifle, scope &amp; load fields and the zero conditions (not the shooting conditions). Built-in setups come from setups.csv.</div>
+          <div class="note" id="profileMsg">A profile saves the rifle, scope &amp; load fields and the zero conditions (not the shooting conditions). Built-in setups come from setups.csv; the compare ammo bullet list comes from bullets.csv.</div>
         </div>
         <div class="row">
           <div><label for="rifle">Rifle</label><input id="rifle" value="Sig Cross 18in" data-p></div>
@@ -1424,6 +1428,7 @@ function init() {
   initProfiles();
   initUnits();
   initCompare();
+  initBullets();
   initLaser();
   zDial.draw(false); sDial.draw(false);
   document.addEventListener('input', function(e) {
@@ -1526,7 +1531,8 @@ var CSV_COLS = [
   ['zero_use_da', 'zUseDA'], ['zero_da_ft', 'zDA'], ['default', null], ['notes', null]
 ];
 var TEXT_FIELDS = { rifle: 1, scope: 1, caliber: 1, style: 1 };
-/*EMBEDDED_SETUPS_CSV*/var EMBEDDED_SETUPS_CSV = "name,rifle,scope,reticle,units,click_value,elev_travel,sight_height_in,caliber,bullet,weight_gr,diameter_in,length_in,bc,drag_model,muzzle_velocity_fps,barrel_in,twist_in,twist_dir,suppressor,supp_mv_change_fps,mv_temp_fps_per_F,chart_max_yd,zero_yd,zero_temp_F,zero_alt_ft,zero_humidity_pct,zero_pressure_inHg,zero_wind_mph,zero_wind_dir_deg,zero_use_da,zero_da_ft,default,notes\nSig Cross + Mark 5HD,Sig Cross 18in,Leupold Mark 5HD FFP PR2-MIL,MIL_PR2,MIL,0.1,30,1.5,6.5 Creedmoor,Barnes 120gr TTSX BT,120,0.264,1.38,0.412,G1,2910,18,8,RH,YES,0,0,500,200,59,0,50,,0,90,no,0,yes,\nSig 556 SWAT + Tango-MSR 1-10x28,Sig 556 SWAT 16in,Sig Tango-MSR 1-10x28 SFP BDC10,BDC10,MOA,0.5,50,3,5.56x45 NATO,Barnes 62gr TSX BT,62,0.224,0.942,0.287,G1,3000,16,7,RH,YES,0,0,500,200,59,0,50,,0,90,no,0,no,\n";/*END_EMBEDDED_SETUPS_CSV*/
+/*EMBEDDED_SETUPS_CSV*/var EMBEDDED_SETUPS_CSV = "name,rifle,scope,reticle,units,click_value,elev_travel,sight_height_in,caliber,bullet,weight_gr,diameter_in,length_in,bc,drag_model,muzzle_velocity_fps,barrel_in,twist_in,twist_dir,suppressor,supp_mv_change_fps,mv_temp_fps_per_F,chart_max_yd,zero_yd,zero_temp_F,zero_alt_ft,zero_humidity_pct,zero_pressure_inHg,zero_wind_mph,zero_wind_dir_deg,zero_use_da,zero_da_ft,default,notes\nSig Cross + Mark 5HD,Sig Cross 18in,Leupold Mark 5HD FFP PR2-MIL,MIL_PR2,MIL,0.1,30,1.5,6.5 Creedmoor,Barnes 120gr TTSX BT,120,0.264,1.247,0.412,G1,2910,18,8,RH,YES,0,0,500,100,59,0,50,,0,90,no,0,yes,\nSig 556 SWAT + Tango-MSR 1-10x28,Sig 556 SWAT 16in,Sig Tango-MSR 1-10x28 SFP BDC10,BDC10,MOA,0.5,50,3,5.56x45 NATO,Barnes 62gr TSX BT,62,0.224,0.942,0.287,G1,3000,16,7,RH,YES,0,0,500,100,59,0,50,,0,90,no,0,no,";/*END_EMBEDDED_SETUPS_CSV*/
+/*EMBEDDED_BULLETS_CSV*/var EMBEDDED_BULLETS_CSV = "caliber,name,manufacturer,bullet,weight_gr,mv_fps,bc,drag_model,diameter_in,length_in,notes\n6.5 Creedmoor,Barnes 120gr TTSX BT,Barnes,TTSX BT,120,2910,0.412,G1,0.264,1.247,Current Sig Cross load (length estimated)\n5.56x45 NATO,Barnes 62gr TSX BT,Barnes,TSX BT,62,3000,0.287,G1,0.224,0.942,Current Sig 556 SWAT load\n5.56x45 NATO,Barnes 69gr Harvest Collection,Barnes,Game ,69,3000,0.37,G1,0.224,0.984,\n5.56x45 NATO,SigSauer 77gr Marksman,SigSauer,Match Grade,77,2750,0.362,G1,0.224,0.67,\n5.56x45 NATO,Federal AM Eagle 55gr,Federal,FF,55,3240,0.269,G1,0.224,0.735,\n6.5 Creedmoor,41.5,Barnes,LRX BT,127,2791,0.26,G1,0.264,1.402,\n6.5 Creedmoor,41.3,Barnes,LRX BT,127,2780,0.26,G1,0.264,1.402,\n6.5 Creedmoor,41.1,Barnes,LRX BT,127,2769,0.26,G1,0.264,1.402,\n6.5 Creedmoor,40.9,Barnes,LRX BT,127,2758,0.26,G1,0.264,1.402,\n6.5 Creedmoor,40.7,Barnes,LRX BT,127,2747,0.26,G1,0.264,1.402,\n6.5 Creedmoor,40.5,Barnes,LRX BT,127,2736,0.26,G1,0.264,1.402,\n6.5 Creedmoor,40.3,Barnes,LRX BT,127,2725,0.26,G1,0.264,1.402,\n6.5 Creedmoor,40.1,Barnes,LRX BT,127,2714,0.26,G1,0.264,1.402,\n6.5 Creedmoor,39.9,Barnes,LRX BT,127,2703,0.26,G1,0.264,1.402,\n6.5 Creedmoor,39.7,Barnes,LRX BT,127,2692,0.26,G1,0.264,1.402,\n6.5 Creedmoor,39.5,Barnes,LRX BT,127,2681,0.26,G1,0.264,1.402,\n6.5 Creedmoor,39.3,Barnes,LRX BT,127,2670,0.26,G1,0.264,1.402,\n6.5 Creedmoor,39.1,Barnes,LRX BT,127,2659,0.26,G1,0.264,1.402,\n6.5 Creedmoor,38.9,Barnes,LRX BT,127,2648,0.26,G1,0.264,1.402,\n6.5 Creedmoor,38.7,Barnes,LRX BT,127,2637,0.26,G1,0.264,1.402,\n6.5 Creedmoor,38.5,Barnes,LRX BT,127,2626,0.26,G1,0.264,1.402,\n6.5 Creedmoor,38.3,Barnes,LRX BT,127,2615,0.26,G1,0.264,1.402,";/*END_EMBEDDED_BULLETS_CSV*/
 
 function parseCSV(text) {
   text = String(text || '').replace(/^\uFEFF/, '');
@@ -1858,6 +1864,121 @@ function initProfiles() {
 }
 
 /* =====================================================================
+   Bullet library (bullets.csv): loads offered in the compare ammo slots.
+   Loaded like setups.csv: fetched next to index.html when online, embedded copy offline (file://).
+   "Import bullets CSV" replaces the list on this device only (stored in localStorage).
+   ===================================================================== */
+var BULLET_KEY = 'dopeChartTool.bullets.v1';
+var BULLET_COLS = ['caliber', 'name', 'manufacturer', 'bullet', 'weight_gr', 'mv_fps', 'bc', 'drag_model', 'diameter_in', 'length_in', 'notes'];
+var bullets = { list: [], src: 'built into the app', imported: false };
+function blTrim(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+function blNum(v) { var s = blTrim(v); if (s === '') return ''; var n = parseFloat(s.replace(',', '.')); return isFinite(n) ? String(n) : ''; }
+function csvToBullets(text) {
+  var rows = parseCSV(text);
+  if (rows.length < 2) throw new Error('The CSV has no bullet rows.');
+  var idx = {};
+  rows[0].forEach(function(h, i) { idx[blTrim(h).toLowerCase()] = i; });
+  if (!('mv_fps' in idx) || !('bc' in idx)) throw new Error('The CSV needs the bullets.csv columns (mv_fps, bc, ...).');
+  var get = function(r, c) { var i = idx[c]; return i === undefined ? '' : blTrim(r[i]); };
+  var out = [];
+  rows.slice(1).forEach(function(r) {
+    var b = {};
+    BULLET_COLS.forEach(function(c) { b[c] = get(r, c); });
+    ['weight_gr', 'mv_fps', 'bc', 'diameter_in', 'length_in'].forEach(function(c) { b[c] = blNum(b[c]); });
+    b.drag_model = /7/.test(b.drag_model) ? 'G7' : 'G1';
+    if (!(parseFloat(b.mv_fps) > 0) || !(parseFloat(b.bc) > 0)) return;
+    if (!b.caliber) b.caliber = b.diameter_in ? b.diameter_in + ' in' : 'Other';
+    out.push(b);
+  });
+  if (!out.length) throw new Error('No rows with a muzzle velocity and BC.');
+  return out;
+}
+// Display label. If "name" is just a number (a powder charge), build it from manufacturer + weight + bullet.
+function bulletLabel(b, withMv) {
+  var t;
+  if (/^\d+(\.\d+)?$/.test(b.name)) {
+    t = [b.manufacturer, b.weight_gr ? b.weight_gr + 'gr' : '', b.bullet].filter(Boolean).join(' ') + ' · ' + b.name + ' gr charge';
+  } else {
+    t = b.name || [b.manufacturer, b.weight_gr ? b.weight_gr + 'gr' : '', b.bullet].filter(Boolean).join(' ');
+  }
+  return withMv && b.mv_fps ? t + ' · ' + b.mv_fps + ' fps' : t;
+}
+function bulletsToCSV(list) {
+  var q = function(v) { v = v == null ? '' : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  return [BULLET_COLS.join(',')].concat(list.map(function(b) { return BULLET_COLS.map(function(c) { return q(b[c]); }).join(','); })).join('\r\n') + '\r\n';
+}
+// Caliber groups; the baseline setup's caliber group(s) first (same caliber name, or same bullet diameter).
+function bulletGroups() {
+  var baseCal = blTrim($('caliber').value).toLowerCase(), baseD = parseFloat($('diameter').value);
+  var groups = [], byKey = {};
+  bullets.list.forEach(function(b, i) {
+    var k = b.caliber.toLowerCase();
+    if (!byKey[k]) { byKey[k] = { label: b.caliber, items: [], match: false }; groups.push(byKey[k]); }
+    byKey[k].items.push({ b: b, i: i });
+    var d = parseFloat(b.diameter_in);
+    if ((baseCal && k === baseCal) || (isFinite(baseD) && isFinite(d) && Math.abs(d - baseD) < 0.0015)) byKey[k].match = true;
+  });
+  return groups.filter(function(g) { return g.match; }).concat(groups.filter(function(g) { return !g.match; }));
+}
+var bulOptsKey = '';
+function refreshBulletLists(force) {
+  var groups = bulletGroups();
+  var key = bullets.src + '|' + bullets.list.length + '|' + groups.map(function(g) { return g.label; }).join(';');
+  if (!force && key === bulOptsKey) return; bulOptsKey = key;
+  var opts = '<option value="">Pick a bullet…</option>' + groups.map(function(g) {
+    return '<optgroup label="' + escHtml(g.label) + '">' + g.items.map(function(it) {
+      return '<option value="' + it.i + '">' + escHtml(bulletLabel(it.b, true)) + '</option>';
+    }).join('') + '</optgroup>';
+  }).join('');
+  [].forEach.call(document.querySelectorAll('[data-bullet]'), function(sel) { sel.innerHTML = opts; sel.value = ''; });
+}
+function pickBulletToSlot(i, b) {
+  if (!b) return;
+  var s = cmp.slots[i];
+  s.name = bulletLabel(b, false); s.weight = b.weight_gr; s.mv = b.mv_fps; s.bc = b.bc; s.model = b.drag_model;
+  s.diameter = b.diameter_in; s.blen = b.length_in;
+  saveCompare(); renderSlots(); $('slot' + i).open = true; scheduleUpdate();
+}
+function setBullets(list, src, imported) { bullets.list = list; bullets.src = src; bullets.imported = !!imported; bulOptsKey = ''; }
+function initBullets() {
+  try { setBullets(csvToBullets(EMBEDDED_BULLETS_CSV), 'built into the app'); } catch (e) { setBullets([], 'none'); }
+  try {
+    var saved = store.get(BULLET_KEY);
+    if (saved) setBullets(csvToBullets(saved), 'imported on this device', true);
+  } catch (e) {}
+  if (!bullets.imported && /^https?:$/.test(location.protocol) && window.fetch) {
+    fetch('bullets.csv', { cache: 'no-cache' }).then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function(text) {
+      if (bullets.imported) return;
+      setBullets(csvToBullets(text), 'bullets.csv');
+      refreshBulletLists(true);
+    }).catch(function() { /* keep the embedded / imported list */ });
+  }
+  refreshBulletLists(true);
+  $('btnBulCsvExport').addEventListener('click', function() {
+    if (!bullets.list.length) { profileMsg('No bullets to export.', true); return; }
+    if (downloadText('bullets.csv', bulletsToCSV(bullets.list), 'text/csv')) profileMsg('Exported ' + bullets.list.length + ' bullet(s) as bullets.csv (' + bullets.src + '). Upload it to the app folder on GitHub to make it the bullet list on every device.');
+  });
+  $('btnBulCsvImport').addEventListener('click', function() { $('bulCsvFile').value = ''; $('bulCsvFile').click(); });
+  $('bulCsvFile').addEventListener('change', function() {
+    var f = this.files && this.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function() {
+      try {
+        var list = csvToBullets(rd.result);
+        setBullets(list, 'imported on this device', true);
+        store.set(BULLET_KEY, bulletsToCSV(list));
+        refreshBulletLists(true);
+        profileMsg('Imported ' + list.length + ' bullet(s) from CSV. They replace the bullets.csv list on this device and show in the compare ammo "Pick a bullet" lists.' + storageNote());
+      } catch (e) { profileMsg('Bullet CSV import failed: ' + (e && e.message ? e.message : 'unreadable file') + ' Use the bullets.csv column names.', true); }
+    };
+    rd.onerror = function() { profileMsg('Bullet CSV import failed: could not read the file.', true); };
+    rd.readAsText(f);
+  });
+  // Baseline caliber can change -> reorder the groups
+  ['caliber', 'diameter'].forEach(function(id) { $(id).addEventListener('change', function() { refreshBulletLists(); }); });
+}
+
+/* =====================================================================
    Compare ammo: baseline = current setup (rifle + zero load + zero distance + zero conditions).
    Up to 5 other loads fired with the SAME bore angle (scope left at the rifle's zero),
    in the ZERO conditions. Twist and sight height come from the rifle.
@@ -1888,7 +2009,7 @@ function renderSlots() {
       return '<div><label>' + label + '</label><input data-slot="' + i + '" data-k="' + k + '" type="' + type + '"' + (type === 'number' ? ' inputmode="decimal" step="' + step + '"' : '') + ' value="' + escHtml(s[k]) + '"' + (ph ? ' placeholder="' + ph + '"' : '') + '></div>';
     };
     return '<details class="slot" id="slot' + i + '"' + (slotActive(s) ? '' : '') + '><summary><span class="slot-sum"><span class="cmp-sw" style="background:' + CMP_COLORS[i + 1] + '"></span><span id="slotT' + i + '">' + escHtml(slotTitle(s, i)) + '</span></span></summary>' +
-      '<div class="slot-top"><select data-from="' + i + '" aria-label="Copy a load from a setup"></select><button type="button" class="sec" data-clear="' + i + '">Clear</button></div>' +
+      '<div class="slot-top"><select data-from="' + i + '" aria-label="Copy a load from a setup"></select><select data-bullet="' + i + '" aria-label="Pick a bullet from the bullet library"></select><button type="button" class="sec" data-clear="' + i + '">Clear</button></div>' +
       '<div class="slot-grid">' + f('name', 'Name', 'text', '', 'e.g. 140 ELD-M') + f('weight', 'Weight (gr)', 'number', '1') + f('mv', 'MV (fps)', 'number', '10') + f('bc', 'BC', 'number', '0.001') +
       '<div><label>Drag</label><select data-slot="' + i + '" data-k="model"><option' + (s.model !== 'G7' ? ' selected' : '') + '>G1</option><option' + (s.model === 'G7' ? ' selected' : '') + '>G7</option></select></div>' +
       f('diameter', 'Diam. (in)', 'number', '0.001') + f('blen', 'Length (in)', 'number', '0.01') + '</div></details>';
@@ -1896,6 +2017,8 @@ function renderSlots() {
   $('cmpSlots').innerHTML = html;
   cmpFromKey = '';
   refreshFromLists();
+  bulOptsKey = '';
+  refreshBulletLists();
 }
 var cmpFromKey = '';
 function refreshFromLists() {
@@ -1952,6 +2075,7 @@ function initCompare() {
   });
   box.addEventListener('change', function(e) {
     var t = e.target;
+    if (t.hasAttribute('data-bullet')) { if (t.value !== '') pickBulletToSlot(+t.getAttribute('data-bullet'), bullets.list[+t.value]); t.value = ''; return; }
     if (t.hasAttribute('data-from')) { var p = findProfile(t.value); if (p) copyLoadToSlot(+t.getAttribute('data-from'), p); t.value = ''; return; }
     var i = t.getAttribute('data-slot'); if (i !== null) { cmp.slots[+i][t.getAttribute('data-k')] = t.value; saveCompare(); $('slotT' + i).textContent = slotTitle(cmp.slots[+i], +i); }
   });
@@ -1990,7 +2114,7 @@ function cmpLoads(rf) {
   return loads;
 }
 function renderCompare(R, rf, zc, atmZ, zero, wZ, maxYd) {
-  syncBaseSelect(); refreshFromLists();
+  syncBaseSelect(); refreshFromLists(); refreshBulletLists();
   if (document.activeElement !== $('cmpRange')) $('cmpRange').value = R;
   var windMph = Math.max(0, num('cmpWind', 10)), cw = windVec(windMph, 180);
   var cv = rf.cv, uf = uF(), U = uName(), maxR = rf.maxR;
@@ -2162,6 +2286,23 @@ function drawCmpReticle() {
   drawLaserX(ctx, w, h, cx, cy, scale, zoom, unit, fpx, Math.round(num('sRange', 0)));
   ctx.restore();
 }
+/* Hidden: 5 taps on the title within about 3 s. Normal single taps keep their default behavior. */
+(function() {
+  var h = document.querySelector('.topbar h1'); if (!h) return;
+  var taps = [], URL_EGG = 'https://youtu.be/Y9-_-EjMgpc?t=16';
+  h.addEventListener('click', function() {
+    var now = Date.now();
+    taps.push(now);
+    taps = taps.filter(function(t) { return now - t <= 3000; });
+    if (taps.length >= 5) {
+      taps = [];
+      var w = null;
+      try { w = window.open(URL_EGG, '_blank'); } catch (e) { w = null; }
+      if (!w) location.href = URL_EGG;
+    }
+  });
+})();
+
 </script>
 <script>
 // Offline support: register the service worker only when served over http(s) (e.g. GitHub Pages).
