@@ -12,6 +12,7 @@ Home Screen so it opens like an app. After the first load it also works **offlin
 | `manifest.webmanifest` | Tells phones the app's name, icon and colors when you add it to the Home Screen |
 | `sw.js` | The "service worker": saves the app on the device so it works offline |
 | `setups.csv` | The built-in rifle/scope/load setups (edit it to add rifles — see *Built-in rifle setups* below) |
+| `bullets.csv` | The bullet library offered in the **Pick a bullet…** lists of Compare ammo (see *Bullet library* below) |
 | `icons/` | App icons (Home Screen icon and install icons) |
 | `.nojekyll` | Tells GitHub to serve the files exactly as they are (don't delete it) |
 | `README.md` | These instructions |
@@ -29,7 +30,7 @@ Home Screen so it opens like an app. After the first load it also works **offlin
 6. On the new repo page, click **Add file** → **Upload files**.
    (If you see "uploading an existing file" link instead, click that.)
 7. Open this folder on your computer and select **everything inside it**:
-   `index.html`, `manifest.webmanifest`, `sw.js`, `setups.csv`, `.nojekyll`, `README.md`, and the **`icons`** folder.
+   `index.html`, `manifest.webmanifest`, `sw.js`, `setups.csv`, `bullets.csv`, `.nojekyll`, `README.md`, and the **`icons`** folder.
    Drag them all into the GitHub upload box.
    - Tip: drag the **contents** of the folder, not the folder itself, so `index.html` ends up at the
      top level of the repo (not inside a sub-folder).
@@ -98,7 +99,7 @@ service worker is skipped in that case, which is fine because the file is alread
 
 The **Load profile** list starts with the **built-in setups**. They come from `setups.csv`, a plain
 spreadsheet file that sits next to `index.html`. One row = one rifle/scope/load setup.
-It ships with two rows: **Sig Cross + Mark 5HD** (127 LRX, MIL) and **Sig 556 SWAT + Tango-MSR 1-10x28 BDC10** (62 gr TSX BT, MOA).
+It ships with two rows: **Sig Cross + Mark 5HD** (120 TTSX, MIL) and **Sig 556 SWAT + Tango-MSR 1-10x28 BDC10** (62 gr TSX BT, MOA).
 
 ### Add or change a setup
 
@@ -160,3 +161,31 @@ Notes
 | `notes` | Anything; shown when the setup is loaded. Avoid commas or wrap the text in quotes | Sight height fitted to drops |
 
 Shooting conditions (target range, today's temp/altitude/wind) are **not** in the CSV — they are what you change at the range.
+
+## Bullet library: `bullets.csv`
+
+In **⇄ Compare ammo**, each of the 5 load slots has a **Pick a bullet…** list next to *Copy load from a setup…*.
+The bullets in it come from `bullets.csv`, a plain spreadsheet file next to `index.html`. One row = one load.
+The list is grouped by caliber, and the caliber of the baseline setup (same caliber name or same bullet diameter) is listed first.
+Picking a bullet fills the slot's name, weight, MV, BC, drag model, diameter and length, and the chart and table update right away.
+
+To add or change bullets, edit `bullets.csv` the same way as `setups.csv` (keep the header row), then upload it to GitHub.
+The app checks for a fresh `bullets.csv` when online and keeps a copy for offline use; opened straight from a folder (file://) it uses the copy built into the HTML.
+
+- **Import bullets CSV** (in Rifle & Load) loads a bullets CSV on that device only. It replaces the `bullets.csv` list there until the browser data is cleared.
+- **Export bullets CSV** downloads the current bullet list in the same format.
+- `mv_fps` is the muzzle velocity **without** the suppressor. If the rifle's suppressor is on, the app adds the suppressor MV change itself.
+
+| Column | Meaning | Example |
+|---|---|---|
+| `caliber` | Caliber name; used to group the list | `6.5 Creedmoor` |
+| `name` | Name shown in the list. If it is **just a number**, it is read as a powder charge and the list shows manufacturer + weight + bullet + "· <name> gr charge" | `Barnes 62gr TSX BT` or `41.5` |
+| `manufacturer` | Bullet maker | `Barnes` |
+| `bullet` | Bullet type (spaces are trimmed) | `LRX BT` |
+| `weight_gr` | Bullet weight, grains | `127` |
+| `mv_fps` | Muzzle velocity without the suppressor, fps | `2791` |
+| `bc` | Ballistic coefficient for the drag model below | `0.412` |
+| `drag_model` | `G1` or `G7` | `G1` |
+| `diameter_in` | Bullet diameter, inches | `0.264` |
+| `length_in` | Bullet length, inches (used for the stability check; may be empty) | `1.402` |
+| `notes` | Anything; not used by the app | `Current Sig Cross load` |
