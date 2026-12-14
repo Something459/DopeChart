@@ -301,10 +301,10 @@
           <label for="sRange">Target range (yd)</label>
           <div class="stepper">
             <button type="button" data-step-for="sRange" data-step="-25" aria-label="Range minus 25">−</button>
-            <input id="sRange" type="number" inputmode="decimal" value="200" min="0" max="2000" step="5" data-p>
+            <input id="sRange" type="number" inputmode="decimal" value="100" min="0" max="2000" step="5" data-p>
             <button type="button" data-step-for="sRange" data-step="25" aria-label="Range plus 25">+</button>
           </div>
-          <input type="range" id="sRangeSlider" min="0" max="1000" step="5" value="200" aria-label="Target range slider">
+          <input type="range" id="sRangeSlider" min="0" max="1000" step="5" value="100" aria-label="Target range slider">
 
           <label for="sAlt">Altitude (ft)</label>
           <div class="stepper">
@@ -329,7 +329,7 @@
             <label for="sWind">Wind speed (mph)</label>
             <div class="stepper">
               <button type="button" data-step-for="sWind" data-step="-1" aria-label="Wind minus 1">−</button>
-              <input id="sWind" type="number" inputmode="decimal" value="10" min="0" max="60" step="1" data-p>
+              <input id="sWind" type="number" inputmode="decimal" value="0" min="0" max="60" step="1" data-p>
               <button type="button" data-step-for="sWind" data-step="1" aria-label="Wind plus 1">+</button>
             </div>
           </div>
@@ -399,14 +399,14 @@
         </div>
         <div class="row txt">
           <div><label for="caliber">Caliber</label><input id="caliber" value="6.5 Creedmoor" data-p></div>
-          <div><label for="style">Bullet</label><input id="style" value="Barnes 127gr LRX" data-p></div>
+          <div><label for="style">Bullet</label><input id="style" value="Barnes 120gr TTSX BT" data-p></div>
         </div>
         <div class="row">
-          <div><label for="weight">Weight (gr)</label><input id="weight" type="number" inputmode="decimal" value="127" data-p></div>
-          <div><label for="mv">Muzzle velocity (fps)</label><input id="mv" type="number" inputmode="decimal" value="2560" step="10" data-p></div>
+          <div><label for="weight">Weight (gr)</label><input id="weight" type="number" inputmode="decimal" value="120" data-p></div>
+          <div><label for="mv">Muzzle velocity (fps)</label><input id="mv" type="number" inputmode="decimal" value="2910" step="10" data-p></div>
         </div>
         <div class="row">
-          <div><label for="bc">Ballistic coeff. (BC)</label><input id="bc" type="number" inputmode="decimal" value="0.468" step="0.001" data-p></div>
+          <div><label for="bc">Ballistic coeff. (BC)</label><input id="bc" type="number" inputmode="decimal" value="0.412" step="0.001" data-p></div>
           <div><label for="dragModel">Drag model</label><select id="dragModel" data-p><option value="G1" selected>G1</option><option value="G7">G7</option></select></div>
         </div>
         <div class="row">
@@ -417,7 +417,7 @@
           <summary>Barrel, stability &amp; scope travel</summary>
           <div class="row">
             <div><label for="diameter">Bullet diameter (in)</label><input id="diameter" type="number" inputmode="decimal" value="0.264" step="0.001" data-p></div>
-            <div><label for="blen">Bullet length (in)</label><input id="blen" type="number" inputmode="decimal" value="1.38" step="0.01" data-p></div>
+            <div><label for="blen">Bullet length (in)</label><input id="blen" type="number" inputmode="decimal" value="1.247" step="0.01" data-p></div>
           </div>
           <div class="row3">
             <div><label for="barrel">Barrel (in)</label><input id="barrel" type="number" inputmode="decimal" value="18" step="0.5" data-p></div>
@@ -431,7 +431,7 @@
           </div>
           <div class="row">
             <div><label for="elevTravel" id="lblTravel">Elev travel (MIL)</label><input id="elevTravel" type="number" inputmode="decimal" value="30" data-p></div>
-            <div><label for="maxRange">Chart / table to (yd)</label><input id="maxRange" type="number" inputmode="decimal" value="1000" step="50" data-p></div>
+            <div><label for="maxRange">Chart / table to (yd)</label><input id="maxRange" type="number" inputmode="decimal" value="500" step="50" data-p></div>
           </div>
           <div class="note">MV is taken as measured at the zero temperature. Temp sensitivity (0 = off) changes the shooting MV by (shooting °F − zero °F) × fps/°F.</div>
         </details>
@@ -574,7 +574,7 @@
         </div>
       </div>
       <div class="row row-lg">
-        <div><label for="cmpWind">Crosswind for drift (mph)</label><input id="cmpWind" type="number" inputmode="decimal" value="10" min="0" step="1"></div>
+        <div><label for="cmpWind">Crosswind for drift (mph)</label><input id="cmpWind" type="number" inputmode="decimal" value="0" min="0" step="1"></div>
         <div class="note" style="align-self:end;">Full value, blowing toward 3 o'clock (left → right): bullets drift right, so hold/dial LEFT.</div>
       </div>
       <div class="cmp-info" id="cmpInfo"></div>
@@ -1564,7 +1564,10 @@ function init() {
   });
   $('btnReset').addEventListener('click', function() {
     if (!window.confirm('Reset every input to the defaults?')) return;
-    store.del(STORE_KEY); applyValues(defaults); state.sel = null; state.zeroKey = ''; Chart2.reset(); update();
+    store.del(STORE_KEY); applyValues(defaults);
+    var d = startupDefault(); if (d) { applyProfile(d.values); profiles.selectedId = d.id; saveProfiles(); renderProfileSelect(); }
+    if (typeof cmp !== 'undefined') { cmp.wind = 0; $('cmpWind').value = 0; saveCompare(); }
+    state.sel = null; state.zeroKey = ''; Chart2.reset(); update(); save();
   });
   $('btnCSV').addEventListener('click', downloadCSV);
   $('btnUp').addEventListener('click', function() { Chart2.vert(-1); });
@@ -1740,6 +1743,8 @@ function visibleBuiltins() {
   return profiles.builtins.filter(function(b) { return !names[b.name.toLowerCase()]; });
 }
 function allProfiles() { return visibleBuiltins().concat(profiles.list); }
+// Startup/reset setup: the user's chosen default, else the setup marked default=yes in setups.csv (Sig Cross), else the first built-in.
+function startupDefault() { return findProfile(profiles.defaultId) || profiles.builtins.filter(function(b) { return b.isDefault; })[0] || profiles.builtins[0] || null; }
 function findProfile(id) { if (!id) return null; var a = allProfiles(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
 function findUser(id) { for (var i = 0; i < profiles.list.length; i++) if (profiles.list[i].id === id) return profiles.list[i]; return null; }
 function saveProfiles() { store.set(PROFILE_KEY, JSON.stringify({ list: profiles.list, defaultId: profiles.defaultId, selectedId: profiles.selectedId })); }
@@ -1828,7 +1833,7 @@ function initProfiles() {
   // Startup: the default profile's rifle/load + zero conditions override the last session.
   // First run with no default chosen: use the setup marked default=yes in setups.csv.
   var def = findProfile(profiles.defaultId);
-  if (!def && !profiles.defaultId && !hadSession) def = profiles.builtins.filter(function(b) { return b.isDefault; })[0] || null;
+  if (!def) def = startupDefault();
   if (def) { applyProfile(def.values); profiles.selectedId = def.id; }
   renderProfileSelect();
   if (!store.ok) profileMsg('Profiles work, but storage is blocked in this browser — they last only until the page closes. Use Export to keep them.', true);
@@ -1845,7 +1850,7 @@ function initProfiles() {
       if (clean && now && now.builtin) applyProfile(now.values);
       else if (!prev && !userTouched) {
         var d = findProfile(profiles.defaultId);
-        if (!d && !profiles.defaultId && !hadSession) d = profiles.builtins.filter(function(b) { return b.isDefault; })[0] || null;
+        if (!d) d = startupDefault();
         if (d) { applyProfile(d.values); profiles.selectedId = d.id; }
       }
       renderProfileSelect();
@@ -2081,12 +2086,12 @@ var CMP_KEY = 'dopeChartTool.compare.v1';
 var CMP_COLORS = ['#ffffff', '#E69F00', '#56B4E9', '#009E73', '#F0E442', '#CC79A7'];   // white + Okabe-Ito (colorblind-safe)
 var CMP_DASH = [[], [], [9, 4], [3, 3], [12, 4, 3, 4], [6, 3]];
 var CMP_FIELDS = ['name', 'weight', 'mv', 'bc', 'model', 'diameter', 'blen'];
-var cmp = { on: false, wind: 10, slots: [] };
+var cmp = { on: false, wind: 0, slots: [] };
 function emptySlot() { return { name: '', weight: '', mv: '', bc: '', model: 'G1', diameter: '', blen: '' }; }
 function loadCompare() {
   try {
     var o = JSON.parse(store.get(CMP_KEY) || 'null');
-    if (o && typeof o === 'object') { cmp.on = !!o.on; cmp.wind = isFinite(+o.wind) ? +o.wind : 10; cmp.slots = Array.isArray(o.slots) ? o.slots : []; }
+    if (o && typeof o === 'object') { cmp.on = !!o.on; cmp.wind = isFinite(+o.wind) ? +o.wind : 0; cmp.slots = Array.isArray(o.slots) ? o.slots : []; }
   } catch (e) {}
   for (var i = 0; i < 5; i++) { var s = cmp.slots[i] || {}, c = emptySlot(); CMP_FIELDS.forEach(function(k) { if (k in s && s[k] != null) c[k] = String(s[k]); }); cmp.slots[i] = c; }
   cmp.slots.length = 5;
@@ -2177,7 +2182,7 @@ function initCompare() {
     var b = e.target.closest('[data-clear]'); if (!b) return;
     var i = +b.getAttribute('data-clear'); cmp.slots[i] = emptySlot(); saveCompare(); renderSlots(); scheduleUpdate();
   });
-  $('cmpWind').addEventListener('input', function() { cmp.wind = Math.max(0, num('cmpWind', 10)); saveCompare(); });
+  $('cmpWind').addEventListener('input', function() { cmp.wind = Math.max(0, num('cmpWind', 0)); saveCompare(); });
   $('cmpRange').addEventListener('input', function() { var v = String(this.value).trim(); if (v === '') return; $('sRange').value = v; save(); cmpFitKey = null; scheduleUpdate(); });
   $('cmpRetSlider').addEventListener('input', function() { setCmpRange(this.value); });
   [].forEach.call(document.querySelectorAll('[data-cmp-step]'), function(b) {
@@ -2210,7 +2215,7 @@ function cmpLoads(rf) {
 function renderCompare(R, rf, zc, atmZ, zero, wZ, maxYd) {
   syncBaseSelect(); refreshFromLists(); refreshBulletLists();
   if (document.activeElement !== $('cmpRange')) $('cmpRange').value = R;
-  var windMph = Math.max(0, num('cmpWind', 10)), cw = windVec(windMph, 180);
+  var windMph = Math.max(0, num('cmpWind', 0)), cw = windVec(windMph, 180);
   var cv = rf.cv, uf = uF(), U = uName(), maxR = rf.maxR;
   var loads = cmpLoads(rf);
   loads.forEach(function(L) {
