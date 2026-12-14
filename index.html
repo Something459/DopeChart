@@ -163,6 +163,10 @@
   .unit-row.laser-only { justify-content:flex-start; }
   .unit-row .laser-btn { min-height:44px; }
   .cmp-laser-row { margin:8px 0 0; }
+  .click-in { font-size:.76rem; line-height:1.3; margin:5px 0 0; color:#cfe6f5; }
+  .click-in:empty { display:none; }
+  .click-in b { color:#ffd54f; font-weight:800; }
+  .click-in small { display:block; opacity:.75; font-size:.68rem; }
   .cmp-laser-row .laser-read { margin:0; }
   .ret-vel small { font-weight:600; color:#9fb3c8; margin-left:6px; }
   .quick label { margin-top:4px; }
@@ -351,6 +355,7 @@
           <div class="readout" id="sAtmo">DA —</div>
           <div class="ctrl-row unit-row laser-only"><button type="button" class="laser-btn" id="btnLaser" aria-pressed="false" title="Show where a laser straight down the bore would land">✕ Laser</button></div>
           <div class="laser-read" id="laserRead" aria-live="polite"></div>
+          <div class="click-in" id="clickIn" aria-live="polite"></div>
           <div class="ctrl-row zoom-row"><span>Reticle zoom</span><input type="range" id="retZoom" min="0.5" max="2.5" value="1.5" step="0.1" data-p><span id="retZoomLabel">1.5×</span></div>
         </div>
         <div class="sg-wind windrow">
@@ -598,6 +603,7 @@
       <div class="note" id="cmpMagNote"></div>
       <input id="cmpRetRange" type="hidden" value="200">
       <div class="ctrl-row cmp-laser-row"><button type="button" class="laser-btn" id="btnLaserCmp" aria-pressed="false" title="Show where a laser straight down the bore would land">✕ Laser</button><span class="laser-read" id="laserReadCmp" aria-live="polite"></span></div>
+      <div class="click-in" id="clickInCmp" aria-live="polite"></div>
       <div class="note">Each dot = where that load hits at the target range, same rifle and scope at zero, zero conditions, with the compare crosswind. Callout = whole clicks to dial from zero to bring it on target: elevation (↑ UP / ↓ DOWN) · windage (← LEFT / → RIGHT); windage is left out when it is 0, so ↑1 means dial up 1 click. ✓ = the baseline. Colors match the chart and table; the white ringed dot is the baseline.</div>
     </div>
   </section>
@@ -1047,6 +1053,18 @@ function laserText(R, cv) {
   if (Math.abs(p.w) > 0.005) { ang += ' · ' + (Math.abs(p.w) * uf).toFixed(1) + ' ' + U + ' ' + (p.w > 0 ? 'right' : 'left'); clk += ' ' + (wc > 0 ? '←' : '→') + Math.abs(wc); }
   return 'Laser @ ' + R + ' yd: ' + vert + lat + ' · ' + ang + ' · ' + clk;
 }
+/* How far 1 click moves the hit on the target at the shooting range (same turret for elevation and windage).
+   1 MIL = 3.6 in per 100 yd; 1 true MOA = pi/10800 x 3600 = 1.047198 in per 100 yd. Shown to 4 decimals. */
+function clickInchesText(R) {
+  var cv = num('clickVal', 0), u = uName();
+  if (!(cv > 0) || !(R >= 1)) return '';
+  var per = cv * (u === 'MOA' ? MIL_PER_MOA * 3.6 : 3.6) * R / 100;
+  return '<b>1 click = ' + per.toFixed(4) + ' in</b> @ ' + R + ' yd (' + +cv.toFixed(4) + ' ' + u + ')<small>↑ up / ↓ down and ← left / → right on the target</small>';
+}
+function updateClickInches() {
+  var R = Math.round(num('sRange', 0)), t = clickInchesText(R);
+  ['clickIn', 'clickInCmp'].forEach(function(id) { var el = $(id); if (el && el.innerHTML !== t) el.innerHTML = t; });
+}
 function updateLaserUI() {
   ['btnLaser', 'btnLaserCmp'].forEach(function(id) { var b = $(id); if (!b) return; b.classList.toggle('on', laserOn); b.setAttribute('aria-pressed', laserOn ? 'true' : 'false'); });
   var cv = state.cv || 0.1, t = laserOn ? laserText(Math.round(num('sRange', 0)), cv) : '';
@@ -1429,6 +1447,7 @@ function update() {
   if (cmp.on) renderCompare(R, rf, zc, atmZ, zero, wZ, maxYd); else renderChart(R);
   renderCard(R, rf, A, C);
   updateLaserUI();
+  updateClickInches();
 }
 
 function updateReticleOnly() { update(); }
