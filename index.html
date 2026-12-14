@@ -160,7 +160,8 @@
   .laser-btn.on { background:#c62828; border-color:#ff5252; color:#fff; }
   .laser-read { font-size:.74rem; font-weight:700; color:#ff6b6b; margin:4px 0 0; line-height:1.3; }
   .laser-read:empty { display:none; }
-  .unit-row .laser-btn { margin-left:auto; }
+  .unit-row.laser-only { justify-content:flex-start; }
+  .unit-row .laser-btn { min-height:44px; }
   .cmp-laser-row { margin:8px 0 0; }
   .cmp-laser-row .laser-read { margin:0; }
   .ret-vel small { font-weight:600; color:#9fb3c8; margin-left:6px; }
@@ -348,7 +349,7 @@
             <button type="button" data-step-for="sTemp" data-step="5" aria-label="Temperature plus 5">+</button>
           </div>
           <div class="readout" id="sAtmo">DA —</div>
-          <div class="ctrl-row unit-row"><span>Scope units</span><div class="seg" id="unitSeg" role="group" aria-label="Scope units"><button type="button" data-unit="MIL">MIL</button><button type="button" data-unit="MOA">MOA</button></div><button type="button" class="laser-btn" id="btnLaser" aria-pressed="false" title="Show where a laser straight down the bore would land">✕ Laser</button></div>
+          <div class="ctrl-row unit-row laser-only"><button type="button" class="laser-btn" id="btnLaser" aria-pressed="false" title="Show where a laser straight down the bore would land">✕ Laser</button></div>
           <div class="laser-read" id="laserRead" aria-live="polite"></div>
           <div class="ctrl-row zoom-row"><span>Reticle zoom</span><input type="range" id="retZoom" min="0.5" max="2.5" value="1.5" step="0.1" data-p><span id="retZoomLabel">1.5×</span></div>
         </div>
@@ -1844,21 +1845,32 @@ function niceNum(x, nice) {
   for (var i = 0; i < nice.length; i++) if (Math.abs(x - nice[i]) / nice[i] < 0.003) return nice[i];
   return +x.toFixed(4);
 }
-// Switch the scope's units. The turret does not change, so the click value and travel are converted
-// to the same angle in the new unit (clicks stay the same); readouts then show the new unit.
-function setUnits(u, fromSelect) {
+// Switch MIL <-> MOA. Scope units (Rifle & Load) is the one place to choose; the reticle follows:
+// MIL -> PR2-MIL (mil, FFP), MOA -> BDC10 (MOA, SFP). Changing the Reticle select switches the units the same way.
+// Click value: the active setup's default click value if that setup's default uses the new units, else 0.1 MIL / 0.5 MOA.
+// Elevation travel is converted to the same physical travel in the new unit (or the setup's default when switching back).
+function clickForUnits(u) {
+  var d = activeDef && activeDef.values;
+  if (d && d.scopeUnits === u && parseFloat(d.clickVal) > 0) return String(d.clickVal);
+  return u === 'MOA' ? '0.5' : '0.1';
+}
+function setUnits(u, fromReticle) {
   u = u === 'MOA' ? 'MOA' : 'MIL';
   var from = lastUnit;
   $('scopeUnits').value = u;
+  $('reticleType').value = u === 'MOA' ? 'BDC10' : 'MIL_PR2';
   if (from !== u) {
-    var f = u === 'MOA' ? 1 / MIL_PER_MOA : MIL_PER_MOA;
-    $('clickVal').value = niceNum(num('clickVal', 0.1) * f, NICE_CLICKS);
-    var tv = num('elevTravel', 30) * f, tr = Math.round(tv);
-    $('elevTravel').value = Math.abs(tv - tr) <= 0.006 * Math.max(1, tr) ? tr : +tv.toFixed(2);
-    profileMsg('Units now ' + u + '. Click value converted to ' + $('clickVal').value + ' ' + u + ' (same turret, same clicks). If your turret is really ' + u + ', enter its true click value (e.g. ' + (u === 'MOA' ? '0.25 or 0.5 MOA' : '0.1 MIL') + ').');
+    var d = activeDef && activeDef.values, setupSame = !!(d && d.scopeUnits === u);
+    $('clickVal').value = clickForUnits(u);
+    var tv, tr;
+    if (setupSame && parseFloat(d.elevTravel) > 0) { tv = parseFloat(d.elevTravel); }
+    else { var f = u === 'MOA' ? 1 / MIL_PER_MOA : MIL_PER_MOA; tv = num('elevTravel', 30) * f; tr = Math.round(tv); tv = Math.abs(tv - tr) <= 0.006 * Math.max(1, tr) ? tr : +tv.toFixed(2); }
+    $('elevTravel').value = tv;
+    profileMsg((fromReticle ? 'Reticle now ' + (u === 'MOA' ? 'BDC10' : 'PR2-MIL') + '; units now ' : 'Units now ') + u + ' · ' + (u === 'MOA' ? 'BDC10 (MOA, SFP)' : 'PR2-MIL (mil, FFP)') + ' reticle · click value ' + $('clickVal').value + ' ' + u + (setupSame ? ' (the setup default)' : '') + '.');
   }
   lastUnit = u;
   state.zeroKey = '';
+  cmpFitKey = null;
   scheduleUpdate(); save(); setTimeout(renderProfileSelect, 0);
 }
 function updateUnitUI() {
@@ -1866,16 +1878,13 @@ function updateUnitUI() {
   $('lblClick').textContent = 'Click value (' + u + ')';
   $('lblTravel').textContent = 'Elev travel (' + u + ')';
   $('thUnit').textContent = u;
-  [].forEach.call(document.querySelectorAll('#unitSeg button'), function(b) { var on = b.getAttribute('data-unit') === u; b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
   var parts = [$('rifle').value.trim() || ($('barrel').value + '" barrel'), ($('caliber').value + ' ' + $('style').value).trim(), $('scope').value.trim()].filter(Boolean);
   $('subTitle').textContent = parts.join(' · ') + ' · Zero vs. shooting conditions';
 }
 function initUnits() {
   lastUnit = uName();
-  $('scopeUnits').addEventListener('change', function(e) { setUnits(this.value, true); });
-  [].forEach.call(document.querySelectorAll('#unitSeg button'), function(b) {
-    b.addEventListener('click', function() { setUnits(b.getAttribute('data-unit')); });
-  });
+  $('scopeUnits').addEventListener('change', function(e) { setUnits(this.value, false); });
+  $('reticleType').addEventListener('change', function(e) { setUnits(this.value === 'BDC10' ? 'MOA' : 'MIL', true); });
 }
 
 function initProfiles() {
