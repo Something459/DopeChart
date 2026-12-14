@@ -988,8 +988,8 @@ function laserPoint(R) {
 function laserText(R, cv) {
   var p = laserPoint(R); if (!p) return '';
   var uf = uF(), U = uLow();
-  var vert = Math.abs(p.yIn) < 0.05 ? 'on center' : Math.abs(p.yIn).toFixed(1) + ' in ' + (p.yIn < 0 ? 'low' : 'high');
-  var lat = Math.abs(p.zIn) < 0.05 ? '' : ' · ' + Math.abs(p.zIn).toFixed(1) + ' in ' + (p.zIn > 0 ? 'right' : 'left');
+  var vert = Math.abs(p.yIn) < 0.00005 ? 'on center' : Math.abs(p.yIn).toFixed(4) + ' in ' + (p.yIn < 0 ? 'low' : 'high');
+  var lat = Math.abs(p.zIn) < 0.00005 ? '' : ' · ' + Math.abs(p.zIn).toFixed(4) + ' in ' + (p.zIn > 0 ? 'right' : 'left');
   var ec = Math.round(p.e / cv), wc = Math.round(p.w / cv);
   var ang = (Math.abs(p.e) * uf).toFixed(1) + ' ' + U;
   var clk = (p.e > 0.005 ? '↑' : p.e < -0.005 ? '↓' : '') + Math.abs(ec) + ' clk';
