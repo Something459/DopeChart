@@ -37,7 +37,6 @@
   .cmp-yard input[type=number] { text-align:center; min-height:44px; font-weight:700; font-size:1.05rem; }
   .cmp-yard .yl { font-weight:600; font-size:.85rem; color:var(--accent); }
   .col-compare { grid-area:compare; min-width:0; }
-  @media (min-width:900px) { body.compare .layout { grid-template-columns:minmax(300px,0.9fr) minmax(0,1.2fr) minmax(380px,1fr); grid-template-areas:"cmpret graph compare"; } }
   .cmp-sw { display:inline-block; width:16px; height:4px; border-radius:2px; vertical-align:middle; margin-right:5px; }
   .cmp-sw.dashed { background-image:linear-gradient(90deg, transparent 55%, var(--card) 55%) !important; background-size:6px 4px; }
   .cmp-info { font-size:.74rem; color:#9fb3c8; margin:4px 0 8px; line-height:1.4; }
@@ -58,8 +57,6 @@
   /* Mobile-first: one column, Sight card first. */
   .layout { display:grid; grid-template-columns:1fr; gap:10px; grid-template-areas:"sight" "setup" "graph"; }
   .col-sight { grid-area:sight; } .col-setup { grid-area:setup; } .col-graph { grid-area:graph; min-width:0; }
-  @media (min-width:820px) { .layout { grid-template-columns:minmax(300px,1fr) minmax(380px,1.2fr); grid-template-areas:"setup sight" "graph graph"; } }
-  @media (min-width:1300px) { .layout { grid-template-columns:320px minmax(0,1fr) 600px; grid-template-areas:"setup graph sight"; } }
 
   .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px; }
   .card h2 { font-size:.95rem; margin:0 0 8px; color:var(--accent); display:flex; align-items:center; justify-content:space-between; gap:6px; }
@@ -98,13 +95,11 @@
   /* Sight card: reticle + quick controls side by side when wide enough */
   .sight-grid { display:grid; grid-template-columns:1fr; gap:8px 10px; grid-template-areas:"ret" "hold" "quick" "wind"; }
   .sg-ret { grid-area:ret; min-width:0; } .sg-quick { grid-area:quick; min-width:0; } .sg-wind { grid-area:wind; min-width:0; } .sg-hold { grid-area:hold; min-width:0; }
-  @media (min-width:560px) { .sight-grid { grid-template-columns:minmax(0,1.55fr) minmax(190px,1fr); grid-template-areas:"ret quick" "wind wind" "hold hold"; } }
   /* Full-width wind row: dial left, speed + direction controls beside it */
   .windrow { display:grid; grid-template-columns:124px minmax(0,1fr); grid-template-areas:"dial speed" "dial dir"; gap:4px 10px; align-items:center;
              background:#12202e; border:1px solid var(--border); border-radius:8px; padding:6px 8px; }
   .windrow .dial { grid-area:dial; }
   .windrow .wc:nth-of-type(1) { grid-area:speed; } .windrow .wc:nth-of-type(2) { grid-area:dir; }
-  @media (min-width:480px) { .windrow { grid-template-columns:124px minmax(0,1fr) minmax(0,1.3fr); grid-template-areas:"dial speed dir"; } }
   .windrow .wc input[type=range] { margin-top:2px; }
   .zoom-row { margin:6px 0 0; }
   /* Compact hold/dial readout: 2 data rows x (axis | hold | dial) */
@@ -190,6 +185,93 @@
   @media (pointer:coarse) {
     input, select, button, .filters button, .ctrl-row button { min-height:44px; }
     table.data td { padding:9px 6px; }
+  }
+
+  /* =====================================================================
+     Button rows, form fields and tablet / iPad layout (added in the iPad update)
+     ===================================================================== */
+  button { line-height:1.2; white-space:normal; text-align:center; }
+  select { -webkit-appearance:none; appearance:none; padding-right:30px; text-overflow:ellipsis;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%234fc3f7' stroke-width='2'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 10px center; background-size:12px 8px; }
+  .stepper { grid-template-columns:44px minmax(56px,1fr) 44px; }
+  .stepper input[type=number] { -moz-appearance:textfield; appearance:textfield; padding-left:4px; padding-right:4px; }
+  .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+  .layout { grid-template-columns:minmax(0,1fr); }
+  .layout > * { min-width:0; }
+  .row { grid-template-columns:repeat(auto-fit, minmax(128px, 1fr)); }
+  .row3 { grid-template-columns:repeat(auto-fit, minmax(84px, 1fr)); }
+  .row > div:empty { display:none; }
+  .row > div { min-width:0; }
+
+  /* Clean, separate buttons: equal-width grid cells, consistent height, gaps, text wraps inside the button */
+  .pgroup { font-size:.68rem; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:#9fb3c8; margin:10px 0 4px; }
+  .pbtns { display:grid; grid-template-columns:repeat(auto-fill, minmax(136px, 1fr)); gap:8px; margin:0 0 6px; }
+  .pbtns button { width:100%; min-height:44px; padding:6px 8px; margin:0; font-size:.86rem; }
+  @supports (container-type:inline-size) { .card-rifle { container:rifle / inline-size; } }
+  @container rifle (max-width:2000px) { .pbtns.p6, .pbtns.p4 { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+  @container rifle (min-width:400px) { .pbtns.p6 { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+  @container rifle (min-width:560px) { .pbtns.p4 { grid-template-columns:repeat(4, minmax(0,1fr)); } }
+  .filters { gap:8px; } .ctrl-row { gap:8px; }
+  .filters button, .ctrl-row button { flex:0 0 auto; min-width:64px; }
+  .top-btns { gap:8px; }
+  .slot-top { display:flex; flex-wrap:wrap; gap:8px; }
+  .slot-top select { flex:1 1 150px; min-width:0; }
+  .slot-top button { flex:0 0 76px; min-height:44px; }
+  @media (min-width:600px) { .slot-top select { flex-basis:210px; } }
+  .slot-sum { flex:1 1 auto; min-width:0; overflow:visible; }
+  .slot-sum > span:last-child { min-width:0; white-space:normal; line-height:1.25; }
+  .slot > summary { padding:3px 0; }
+
+  /* Sight card adapts to its own width (not the screen width) so the wind controls always have room */
+  @supports (container-type:inline-size) { #sightCard { container:sight / inline-size; } }
+  @container sight (min-width:500px) { .sight-grid { grid-template-columns:minmax(0,1.55fr) minmax(190px,1fr); grid-template-areas:"ret quick" "wind wind" "hold hold"; } }
+  @container sight (min-width:680px) { .sight-grid { grid-template-columns:minmax(0,2fr) minmax(240px,1fr); } }
+  @container sight (min-width:540px) { .windrow { grid-template-columns:124px minmax(0,1fr) minmax(0,1.3fr); grid-template-areas:"dial speed dir"; } }
+  @container sight (max-width:309px) { .windrow { grid-template-columns:minmax(0,1fr); grid-template-areas:"dial" "speed" "dir"; } .windrow .dial { justify-self:center; } }
+  .windrow .wc { min-width:0; }
+
+  /* ---- Tablet portrait (iPad / iPad mini): one column, fields wrap to as many columns as fit ---- */
+  @media (min-width:600px) and (max-width:1399px) {
+    .row.txt { grid-template-columns:repeat(auto-fit, minmax(262px, 1fr)); }
+    .row.row-lg { grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); }
+    .zero-body { display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:0 14px; align-items:start; }
+    .zero-fields { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:0 8px; align-items:end; }
+    .zero-fields .row, .zero-fields .row3 { display:contents; }
+    .zero-fields .check { margin-top:6px; }
+    .chart-wrap { height:clamp(440px, 42vw, 560px); }
+    body.compare .cmp-ret-wrap { aspect-ratio:4 / 3; }
+  }
+  @media (min-width:600px) and (max-width:1399px) { .slot-grid > div:first-child { grid-column:1 / -1; } }
+  @media (min-width:600px) and (max-width:699px) { .zero-body { grid-template-columns:minmax(0,1fr); } }
+
+  /* ---- Tablet landscape (iPad 1024-1366): sight + rifle on top, zero conditions row, then the chart full width ---- */
+  @media (min-width:1000px) and (max-width:1399px) {
+    .layout { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); grid-template-areas:"sight rifle" "zero zero" "graph graph"; align-items:start; }
+    .col-setup { display:contents; }
+    .card-rifle { grid-area:rifle; } .card-zero { grid-area:zero; }
+    .col-sight .card, .card-rifle, .card-zero { margin-bottom:0; }
+    .col-graph { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; align-items:start; }
+    .col-graph > .card { margin-bottom:0; }
+    .col-graph > .card:first-child { grid-column:1 / -1; }
+    .chart-wrap { height:clamp(440px, 38vw, 620px); }
+    body.compare .layout { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); grid-template-areas:"cmpret compare" "graph graph"; }
+    body.compare .cmp-ret-wrap { aspect-ratio:1 / 1; }
+    .col-cmpret .card, .col-compare .card { margin-bottom:0; }
+  }
+
+  /* ---- Desktop (>= 1400): unchanged three-column layout ---- */
+  @media (min-width:1400px) {
+    .layout { grid-template-columns:320px minmax(0,1fr) 600px; grid-template-areas:"setup graph sight"; }
+    body.compare .layout { grid-template-columns:minmax(300px,0.9fr) minmax(0,1.2fr) minmax(380px,1fr); grid-template-areas:"cmpret graph compare"; }
+  }
+
+  /* ---- Touch screens: every control at least 44 px tall ---- */
+  @media (pointer:coarse), (hover:none) {
+    input[type=range] { min-height:44px; }
+    .check { min-height:44px; }
+    .seg button, .laser-btn, .stepper button { min-height:44px; }
+    .laser-btn { padding:4px 14px; }
   }
 </style>
 </head>
@@ -280,22 +362,26 @@
 
   <!-- ============ SETUP: rifle/load + zero conditions ============ -->
   <section class="col-setup">
-    <div class="card">
+    <div class="card card-rifle">
       <details open id="rifleDetails" style="border-top:none;margin-top:0;">
         <summary><span style="color:var(--accent);font-size:.95rem;">Rifle &amp; Load <span class="tag">used for both</span></span></summary>
         <div class="profiles" id="profileBox">
           <label for="profileSel" class="plabel">Load profile <span class="tag" id="profileState"></span></label>
           <select id="profileSel" aria-label="Load profile"></select>
-          <div class="pbtns">
+          <div class="pgroup">Profile</div>
+          <div class="pbtns p6">
             <button type="button" class="sec" id="btnProfSave">Save</button>
             <button type="button" class="sec" id="btnProfSaveAs">Save As…</button>
             <button type="button" class="sec" id="btnProfDefault">Set as default</button>
             <button type="button" class="sec" id="btnProfDelete">Delete</button>
             <button type="button" class="sec" id="btnProfExport">Export .json</button>
             <button type="button" class="sec" id="btnProfImport">Import .json</button>
+            <input type="file" id="profFile" accept=".json,application/json" hidden>
+          </div>
+          <div class="pgroup">Setups &amp; bullets lists (CSV)</div>
+          <div class="pbtns p4">
             <button type="button" class="sec" id="btnCsvExport">Export CSV</button>
             <button type="button" class="sec" id="btnCsvImport">Import CSV</button>
-            <input type="file" id="profFile" accept=".json,application/json" hidden>
             <button type="button" class="sec" id="btnBulCsvExport">Export bullets CSV</button>
             <button type="button" class="sec" id="btnBulCsvImport">Import bullets CSV</button>
             <input type="file" id="csvFile" accept=".csv,text/csv,text/plain" hidden>
@@ -303,15 +389,15 @@
           </div>
           <div class="note" id="profileMsg">A profile saves the rifle, scope &amp; load fields and the zero conditions (not the shooting conditions). Built-in setups come from setups.csv; the compare ammo bullet list comes from bullets.csv.</div>
         </div>
-        <div class="row">
+        <div class="row txt">
           <div><label for="rifle">Rifle</label><input id="rifle" value="Sig Cross 18in" data-p></div>
           <div><label for="scope">Scope</label><input id="scope" value="Leupold Mark 5HD FFP PR2-MIL" data-p></div>
         </div>
-        <div class="row">
+        <div class="row txt">
           <div><label for="reticleType">Reticle</label><select id="reticleType" data-p><option value="MIL_PR2" selected>PR2-MIL (mil, FFP)</option><option value="BDC10">Sig BDC10 (MOA, SFP @10×)</option></select></div>
-          <div><label for="scopeUnits">Scope units</label><select id="scopeUnits" data-p><option value="MIL" selected>MIL</option><option value="MOA">MOA (true, 1.047"/100 yd)</option></select></div>
+          <div><label for="scopeUnits">Scope units</label><select id="scopeUnits" data-p><option value="MIL" selected>MIL</option><option value="MOA">MOA (true)</option></select></div>
         </div>
-        <div class="row">
+        <div class="row txt">
           <div><label for="caliber">Caliber</label><input id="caliber" value="6.5 Creedmoor" data-p></div>
           <div><label for="style">Bullet</label><input id="style" value="Barnes 127gr LRX" data-p></div>
         </div>
@@ -353,38 +439,46 @@
       </details>
     </div>
 
-    <div class="card">
+    <div class="card card-zero">
       <h2>Zero Conditions <span class="tag zero">where the scope was zeroed</span></h2>
-      <label for="zRange">Zero distance (yd)</label>
-      <div class="stepper">
-        <button type="button" data-step-for="zRange" data-step="-25" aria-label="Zero distance minus 25">−</button>
-        <input id="zRange" type="number" inputmode="decimal" value="100" min="10" max="1000" step="5" data-p>
-        <button type="button" data-step-for="zRange" data-step="25" aria-label="Zero distance plus 25">+</button>
-      </div>
-      <div class="row3">
-        <div><label for="zTemp">Temp (°F)</label><input id="zTemp" type="number" value="59" step="1" data-p></div>
-        <div><label for="zAlt">Altitude (ft)</label><input id="zAlt" type="number" value="0" step="100" data-p></div>
-        <div><label for="zHum">Humidity (%)</label><input id="zHum" type="number" inputmode="decimal" value="50" min="0" max="100" data-p></div>
-      </div>
-      <div class="row">
-        <div><label for="zPress">Station pressure (inHg)</label><input id="zPress" type="number" inputmode="decimal" value="" step="0.01" placeholder="from altitude" data-p></div>
-        <div><label for="zWind">Wind at zero (mph)</label><input id="zWind" type="number" inputmode="decimal" value="0" min="0" step="1" data-p></div>
-      </div>
-      <label class="check"><input type="checkbox" id="zUseDA" data-p> Use density altitude instead</label>
-      <div class="row">
-        <div><label for="zDA">Density altitude (ft)</label><input id="zDA" type="number" value="0" step="100" data-p></div>
-        <div></div>
-      </div>
-      <label>Wind direction at zero (blowing toward)</label>
-      <div class="dial-row">
-        <canvas class="dial" id="zDial" width="140" height="140" style="width:110px;height:110px;"></canvas>
-        <div class="dial-side">
-          <input id="zDir" type="number" inputmode="decimal" min="0" max="359" step="1" value="90" data-p aria-label="Zero wind direction degrees">
-          <input type="range" id="zDirSlider" min="0" max="359" step="1" value="90" aria-label="Zero wind direction slider">
-          <div class="clock"><span id="zDirDeg">90°</span> · <span id="zDirClock">12:00</span></div>
+      <div class="zero-body">
+        <div class="zero-fields">
+          <div class="zf-dist">
+            <label for="zRange">Zero distance (yd)</label>
+            <div class="stepper">
+              <button type="button" data-step-for="zRange" data-step="-25" aria-label="Zero distance minus 25">−</button>
+              <input id="zRange" type="number" inputmode="decimal" value="100" min="10" max="1000" step="5" data-p>
+              <button type="button" data-step-for="zRange" data-step="25" aria-label="Zero distance plus 25">+</button>
+            </div>
+          </div>
+          <div class="row3">
+            <div><label for="zTemp">Temp (°F)</label><input id="zTemp" type="number" value="59" step="1" data-p></div>
+            <div><label for="zAlt">Altitude (ft)</label><input id="zAlt" type="number" value="0" step="100" data-p></div>
+            <div><label for="zHum">Humidity (%)</label><input id="zHum" type="number" inputmode="decimal" value="50" min="0" max="100" data-p></div>
+          </div>
+          <div class="row">
+            <div><label for="zPress">Station pressure (inHg)</label><input id="zPress" type="number" inputmode="decimal" value="" step="0.01" placeholder="from altitude" data-p></div>
+            <div><label for="zWind">Wind at zero (mph)</label><input id="zWind" type="number" inputmode="decimal" value="0" min="0" step="1" data-p></div>
+          </div>
+          <label class="check"><input type="checkbox" id="zUseDA" data-p> Use density altitude instead</label>
+          <div class="row">
+            <div><label for="zDA">Density altitude (ft)</label><input id="zDA" type="number" value="0" step="100" data-p></div>
+            <div></div>
+          </div>
+        </div>
+        <div class="zero-wind">
+          <label>Wind direction at zero (blowing toward)</label>
+          <div class="dial-row">
+            <canvas class="dial" id="zDial" width="140" height="140" style="width:110px;height:110px;"></canvas>
+            <div class="dial-side">
+              <input id="zDir" type="number" inputmode="decimal" min="0" max="359" step="1" value="90" data-p aria-label="Zero wind direction degrees">
+              <input type="range" id="zDirSlider" min="0" max="359" step="1" value="90" aria-label="Zero wind direction slider">
+              <div class="clock"><span id="zDirDeg">90°</span> · <span id="zDirClock">12:00</span></div>
+            </div>
+          </div>
+          <div class="readout" id="zAtmo">DA —</div>
         </div>
       </div>
-      <div class="readout" id="zAtmo">DA —</div>
       <div class="note">90° / NOON = toward the target · 0° = toward 9 o'clock (left) · 180° = toward 3 o'clock. The arrow and streaks show where the wind is blowing to.</div>
     </div>
   </section>
@@ -469,7 +563,7 @@
   <section class="col-compare cmp-only" id="cmpSection">
     <div class="card">
       <h2>Compare ammo <span class="tag zero">same rifle zero · zero conditions</span></h2>
-      <div class="row">
+      <div class="row row-lg">
         <div><label for="cmpBase">Baseline setup (rifle + zero)</label><select id="cmpBase" aria-label="Baseline setup"></select></div>
         <div><label for="cmpRange">Target range (yd)</label>
           <div class="stepper">
@@ -479,7 +573,7 @@
           </div>
         </div>
       </div>
-      <div class="row">
+      <div class="row row-lg">
         <div><label for="cmpWind">Crosswind for drift (mph)</label><input id="cmpWind" type="number" inputmode="decimal" value="10" min="0" step="1"></div>
         <div class="note" style="align-self:end;">Full value, blowing toward 3 o'clock (left → right): bullets drift right, so hold/dial LEFT.</div>
       </div>
@@ -2025,7 +2119,7 @@ function refreshFromLists() {
   var list = typeof allProfiles === 'function' ? allProfiles() : [];
   var key = list.map(function(p) { return p.id + '|' + p.name + '|' + (p.values.style || ''); }).join(';');
   if (key === cmpFromKey) return; cmpFromKey = key;
-  var opts = '<option value="">Copy load from a setup…</option>' + list.map(function(p) {
+  var opts = '<option value="">Copy from a setup…</option>' + list.map(function(p) {
     var v = p.values; return '<option value="' + escHtml(p.id) + '">' + escHtml((v.style || p.name) + ' — ' + p.name) + '</option>';
   }).join('');
   [].forEach.call(document.querySelectorAll('[data-from]'), function(sel) { sel.innerHTML = opts; sel.value = ''; });
