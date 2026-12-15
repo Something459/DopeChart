@@ -1044,14 +1044,13 @@ function laserPoint(R) {
 }
 function laserText(R, cv) {
   var p = laserPoint(R); if (!p) return '';
-  var uf = uF(), U = uLow();
   var vert = Math.abs(p.yIn) < 0.00005 ? 'on center' : Math.abs(p.yIn).toFixed(4) + ' in ' + (p.yIn < 0 ? 'low' : 'high');
   var lat = Math.abs(p.zIn) < 0.00005 ? '' : ' · ' + Math.abs(p.zIn).toFixed(4) + ' in ' + (p.zIn > 0 ? 'right' : 'left');
-  var ec = Math.round(p.e / cv), wc = Math.round(p.w / cv);
-  var ang = (Math.abs(p.e) * uf).toFixed(1) + ' ' + U;
-  var clk = (p.e > 0.005 ? '↑' : p.e < -0.005 ? '↓' : '') + Math.abs(ec) + ' clk';
-  if (Math.abs(p.w) > 0.005) { ang += ' · ' + (Math.abs(p.w) * uf).toFixed(1) + ' ' + U + ' ' + (p.w > 0 ? 'right' : 'left'); clk += ' ' + (wc > 0 ? '←' : '→') + Math.abs(wc); }
-  return 'Laser @ ' + R + ' yd: ' + vert + lat + ' · ' + ang + ' · ' + clk;
+  // Dial instruction: crosshair on the laser dot, then dial. Dot HIGH -> dial UP, dot LOW -> dial DOWN
+  // (with the crosshair on the dot the scope and bore cross at the laser distance; dot high means the gun shoots low).
+  var ec = Math.round(p.e / cv), n = Math.abs(ec);
+  var dial = ec === 0 ? 'Crosshair on dot, no dial change' : 'Crosshair on dot, then ' + n + (n === 1 ? ' click ' : ' clicks ') + (ec < 0 ? 'UP' : 'DOWN') + ' on dial';
+  return 'Laser @ ' + R + ' yd: ' + vert + lat + ' · ' + dial;
 }
 /* How far 1 click moves the hit on the target at the shooting range (same turret for elevation and windage).
    1 MIL = 3.6 in per 100 yd; 1 true MOA = pi/10800 x 3600 = 1.047198 in per 100 yd. Shown to 4 decimals. */
