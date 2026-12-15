@@ -1394,6 +1394,7 @@ var pending = false;
 function scheduleUpdate() { if (pending) return; pending = true; (window.requestAnimationFrame || setTimeout)(function() { pending = false; update(); }); }
 
 function update() {
+  try { syncCmpRifle(); } catch (e) {}
   updateUnitUI();
   try { refreshDeviation(); } catch (e) {}
   var rf = readRifle();
@@ -2140,28 +2141,34 @@ function bulletsToCSV(list) {
   return [BULLET_COLS.join(',')].concat(list.map(function(b) { return BULLET_COLS.map(function(c) { return q(b[c]); }).join(','); })).join('\r\n') + '\r\n';
 }
 // Caliber groups; the baseline setup's caliber group(s) first (same caliber name, or same bullet diameter).
+// Only bullets that fit the selected rifle's setup: bullet diameter within +/-0.0015 in of the setup's diameter
+// (the reliable key: .224 for the 556, .264 for the 6.5 CM). A bullet with no diameter in the library, or a setup
+// with no diameter, falls back to the caliber name. In compare mode the baseline setup's rifle is the current setup.
+function bulletFitsRifle(b) {
+  var baseCal = blTrim($('caliber').value).toLowerCase(), baseD = parseFloat($('diameter').value), d = parseFloat(b.diameter_in);
+  if (isFinite(baseD) && isFinite(d)) return Math.abs(d - baseD) <= 0.0015 + 1e-9;
+  return !!baseCal && blTrim(b.caliber).toLowerCase() === baseCal;
+}
 function bulletGroups() {
-  var baseCal = blTrim($('caliber').value).toLowerCase(), baseD = parseFloat($('diameter').value);
   var groups = [], byKey = {};
   bullets.list.forEach(function(b, i) {
-    var k = b.caliber.toLowerCase();
-    if (!byKey[k]) { byKey[k] = { label: b.caliber, items: [], match: false }; groups.push(byKey[k]); }
+    if (!bulletFitsRifle(b)) return;
+    var k = blTrim(b.caliber).toLowerCase();
+    if (!byKey[k]) { byKey[k] = { label: b.caliber, items: [] }; groups.push(byKey[k]); }
     byKey[k].items.push({ b: b, i: i });
-    var d = parseFloat(b.diameter_in);
-    if ((baseCal && k === baseCal) || (isFinite(baseD) && isFinite(d) && Math.abs(d - baseD) < 0.0015)) byKey[k].match = true;
   });
-  return groups.filter(function(g) { return g.match; }).concat(groups.filter(function(g) { return !g.match; }));
+  return groups;
 }
 var bulOptsKey = '';
 function refreshBulletLists(force) {
   var groups = bulletGroups();
-  var key = bullets.src + '|' + bullets.list.length + '|' + groups.map(function(g) { return g.label; }).join(';');
+  var key = bullets.src + '|' + bullets.list.length + '|' + blTrim($('caliber').value) + '|' + $('diameter').value + '|' + groups.map(function(g) { return g.label + ':' + g.items.map(function(it) { return it.i; }).join(','); }).join(';');
   if (!force && key === bulOptsKey) return; bulOptsKey = key;
-  var opts = '<option value="">Pick a bullet…</option>' + groups.map(function(g) {
+  var opts = groups.length ? '<option value="">Pick a bullet…</option>' + groups.map(function(g) {
     return '<optgroup label="' + escHtml(g.label) + '">' + g.items.map(function(it) {
       return '<option value="' + it.i + '">' + escHtml(bulletLabel(it.b, true)) + '</option>';
     }).join('') + '</optgroup>';
-  }).join('');
+  }).join('') : '<option value="">No bullets in library for this caliber</option>';
   [].forEach.call(document.querySelectorAll('[data-bullet]'), function(sel) { sel.innerHTML = opts; sel.value = ''; });
 }
 function pickBulletToSlot(i, b) {
@@ -2222,7 +2229,7 @@ function initBullets() {
     rd.readAsText(f);
   });
   // Baseline caliber can change -> reorder the groups
-  ['caliber', 'diameter'].forEach(function(id) { $(id).addEventListener('change', function() { refreshBulletLists(); }); });
+  ['caliber', 'diameter'].forEach(function(id) { ['change', 'input'].forEach(function(ev) { $(id).addEventListener(ev, function() { refreshBulletLists(); }); }); });
 }
 
 /* =====================================================================
@@ -2236,15 +2243,46 @@ var CMP_DASH = [[], [], [9, 4], [3, 3], [12, 4, 3, 4], [6, 3]];
 var CMP_FIELDS = ['name', 'weight', 'mv', 'bc', 'model', 'diameter', 'blen'];
 var cmp = { on: false, wind: 0, slots: [], mag: 0, magKey: '' };
 function emptySlot() { return { name: '', weight: '', mv: '', bc: '', model: 'G1', diameter: '', blen: '' }; }
+// Compare slots are remembered per baseline setup (by setup name). cmp.byRifle = { setupName: [5 slots] }.
+function cmpRifleKey() {
+  var p = typeof findProfile === 'function' ? findProfile(profiles.selectedId) : null;
+  if (p) return p.name;
+  return 'unsaved|' + blTrimSafe($('rifle').value) + '|' + blTrimSafe($('caliber').value);
+}
+function blTrimSafe(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+function normSlots(arr) {
+  var out = [];
+  for (var i = 0; i < 5; i++) { var s = (Array.isArray(arr) && arr[i]) || {}, c = emptySlot(); CMP_FIELDS.forEach(function(k) { if (k in s && s[k] != null) c[k] = String(s[k]); }); out.push(c); }
+  return out;
+}
 function loadCompare() {
+  var legacy = null;
+  cmp.byRifle = {};
   try {
     var o = JSON.parse(store.get(CMP_KEY) || 'null');
-    if (o && typeof o === 'object') { cmp.on = !!o.on; cmp.wind = isFinite(+o.wind) ? +o.wind : 0; cmp.slots = Array.isArray(o.slots) ? o.slots : []; cmp.mag = isFinite(+o.mag) ? +o.mag : 0; cmp.magKey = typeof o.magKey === 'string' ? o.magKey : ''; }
+    if (o && typeof o === 'object') {
+      cmp.on = !!o.on; cmp.wind = isFinite(+o.wind) ? +o.wind : 0; cmp.slots = Array.isArray(o.slots) ? o.slots : []; cmp.mag = isFinite(+o.mag) ? +o.mag : 0; cmp.magKey = typeof o.magKey === 'string' ? o.magKey : '';
+      if (o.byRifle && typeof o.byRifle === 'object') { for (var k in o.byRifle) cmp.byRifle[k] = normSlots(o.byRifle[k]); cmp.rifleKey = typeof o.rifleKey === 'string' ? o.rifleKey : ''; }
+      else legacy = cmp.slots;   // saved before per-rifle memory: belongs to the setup that is current now
+    }
   } catch (e) {}
-  for (var i = 0; i < 5; i++) { var s = cmp.slots[i] || {}, c = emptySlot(); CMP_FIELDS.forEach(function(k) { if (k in s && s[k] != null) c[k] = String(s[k]); }); cmp.slots[i] = c; }
-  cmp.slots.length = 5;
+  cmp.slots = normSlots(cmp.slots);
+  cmp.legacySlots = legacy;
 }
-function saveCompare() { store.set(CMP_KEY, JSON.stringify(cmp)); }
+function saveCompare() {
+  if (cmp.rifleKey) { cmp.byRifle = cmp.byRifle || {}; cmp.byRifle[cmp.rifleKey] = cmp.slots; }
+  store.set(CMP_KEY, JSON.stringify(cmp));
+}
+// Switch the compare slots to the saved set of the current baseline setup (called whenever the app updates).
+function syncCmpRifle() {
+  var k = cmpRifleKey();
+  if (cmp.legacySlots) { cmp.byRifle[k] = normSlots(cmp.legacySlots); cmp.legacySlots = null; cmp.rifleKey = k; cmp.slots = normSlots(cmp.byRifle[k]); saveCompare(); renderSlots(); return; }
+  if (cmp.rifleKey === k) return;
+  if (cmp.rifleKey) cmp.byRifle[cmp.rifleKey] = cmp.slots;
+  cmp.rifleKey = k;
+  cmp.slots = normSlots(cmp.byRifle[k]);   // a rifle with no saved set starts with empty slots
+  saveCompare(); renderSlots();
+}
 function slotActive(s) { return parseFloat(s.mv) > 0 && parseFloat(s.bc) > 0; }
 function slotTitle(s, i) {
   if (!slotActive(s)) return 'Load ' + (i + 1) + ': empty — pick a saved load or type one';
