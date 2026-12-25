@@ -307,6 +307,29 @@
     .seg button, .laser-btn, .stepper button { min-height:44px; }
     .laser-btn { padding:4px 14px; }
   }
+
+  /* Shooting angle: vertical ruler slider */
+  .angle-tool { margin-top:8px; border-top:1px solid #1e3144; padding-top:6px; }
+  .angle-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .angle-title { font-size:.8rem; color:#9fb3c8; font-weight:700; }
+  .angle-big { font-size:1.35rem; font-weight:800; color:#ffd54f; white-space:nowrap; }
+  .angle-body { display:flex; gap:10px; align-items:stretch; margin-top:4px; }
+  .angle-ruler { position:relative; flex:0 0 92px; height:250px; touch-action:none; cursor:pointer; user-select:none; -webkit-user-select:none; border-radius:8px; background:#0a1520; }
+  .angle-ruler:focus-visible { outline:2px solid #4fc3f7; }
+  .angle-track { position:absolute; left:46px; top:12px; bottom:12px; width:3px; background:#3a5570; border-radius:2px; }
+  .angle-tick { position:absolute; left:49px; height:1px; background:#7f9bb5; pointer-events:none; }
+  .angle-tick.major { height:2px; background:#d8f3ff; }
+  .angle-tick.zero { background:#ffd54f; height:2px; }
+  .angle-num { position:absolute; left:2px; width:32px; text-align:right; font-size:11px; line-height:12px; color:#cfe6f5; pointer-events:none; transform:translateY(-6px); }
+  .angle-thumb { position:absolute; left:30px; width:36px; height:18px; margin-top:-9px; border-radius:5px; background:#ffd54f; border:2px solid #fff3c4; box-shadow:0 0 0 2px #000; pointer-events:none; }
+  .angle-side { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:4px; }
+  .angle-side input { width:100%; min-height:44px; text-align:center; font-size:1.1rem; }
+  .angle-level { min-height:44px; width:100%; }
+  .angle-hint { font-size:.7rem; color:#9fb3c8; line-height:1.3; }
+  .angle-out { margin-top:6px; font-size:.86rem; line-height:1.35; background:#0a1520; border-radius:8px; padding:6px 8px; }
+  .angle-out .ang-use { font-size:1.15rem; margin:2px 0; }
+  .angle-out .ang-use b { color:#ffd54f; }
+  .angle-out .ang-sub { font-size:.74rem; color:#9fb3c8; }
 </style>
 </head>
 <body>
@@ -332,13 +355,30 @@
           <div class="reticle-wrap"><canvas id="reticle" width="600" height="330" aria-label="Reticle with hold point"></canvas><div class="ret-vel" id="retVel" aria-live="polite"></div></div>
         </div>
         <div class="quick sg-quick">
-          <label for="sRange">Target range (yd)</label>
+          <label for="sRange">Line-of-sight distance (yd)</label>
           <div class="stepper">
             <button type="button" data-step-for="sRange" data-step="-25" aria-label="Range minus 25">−</button>
             <input id="sRange" type="number" inputmode="decimal" value="100" min="0" max="2000" step="5" data-p>
             <button type="button" data-step-for="sRange" data-step="25" aria-label="Range plus 25">+</button>
           </div>
-          <input type="range" id="sRangeSlider" min="0" max="1000" step="5" value="100" aria-label="Target range slider">
+          <input type="range" id="sRangeSlider" min="0" max="1000" step="5" value="100" aria-label="Line-of-sight distance slider">
+
+          <div class="angle-tool" id="angleTool">
+            <div class="angle-head"><span class="angle-title">Shooting angle</span><output class="angle-big" id="angleBig" for="sAngle">Level</output></div>
+            <div class="angle-body">
+              <div class="angle-ruler" id="angleSlider" role="slider" tabindex="0" aria-label="Shooting angle, uphill positive" aria-valuemin="-60" aria-valuemax="60" aria-valuenow="0" aria-orientation="vertical">
+                <div class="angle-track"></div>
+                <div class="angle-thumb" id="angleThumb"></div>
+              </div>
+              <div class="angle-side">
+                <label for="sAngle">Angle (°)</label>
+                <input id="sAngle" type="number" inputmode="decimal" value="0" min="-60" max="60" step="0.5" data-p aria-label="Shooting angle in degrees, uphill positive">
+                <button type="button" class="sec angle-level" id="btnLevel">Level</button>
+                <div class="angle-hint">Up = uphill<br>Down = downhill</div>
+              </div>
+            </div>
+            <div class="angle-out" id="angleOut" hidden aria-live="polite"></div>
+          </div>
 
           <label for="sAlt">Altitude (ft)</label>
           <div class="stepper">
@@ -736,6 +776,93 @@ function solveZero(base, atm, windDown, windRight, zeroYd) {
   return { theta: theta, psi: psi };
 }
 
+
+/* Inclined shot. World coordinates: x horizontal toward the target, y up.
+   The line of sight is tilted by alpha (+ = uphill). The bore keeps the level zero angle theta above the line of sight,
+   and the sight height is measured perpendicular to the line of sight. Gravity is therefore resolved along the
+   line of sight (-g sin alpha) and across it (-g cos alpha). Wind stays horizontal.
+   Results are indexed by distance ALONG the line of sight: drop = perpendicular offset from the LOS (in, + = above), lat (in, + = right). */
+function flyLOS(o, alpha) {
+  var n = Math.max(1, Math.ceil(o.maxYd));
+  var drop = new Float64Array(n + 1), lat = new Float64Array(n + 1), vel = new Float64Array(n + 1), tof = new Float64Array(n + 1);
+  for (var i = 0; i <= n; i++) { drop[i] = NaN; lat[i] = NaN; vel[i] = NaN; tof[i] = NaN; }
+  var table = o.model === 'G7' ? G7 : G1;
+  var K = 0.5 * o.atm.rho * (Math.PI / 4) / (Math.max(0.01, o.bc) * 703.0696);
+  var c = o.atm.sound, wd = o.windDown || 0, wr = o.windRight || 0;
+  var v0 = o.v0 * FT;
+  var ca = Math.cos(alpha), sa = Math.sin(alpha);
+  var x = o.sightIn * IN * sa, y = -o.sightIn * IN * ca, z = 0;
+  var el = alpha + o.theta;
+  var vx = v0 * Math.cos(el) * Math.cos(o.psi || 0), vy = v0 * Math.sin(el), vz = v0 * Math.cos(el) * Math.sin(o.psi || 0);
+  function acc(vx, vy, vz, out) {
+    var rx = vx - wd, ry = vy, rz = vz - wr;
+    var vr = Math.sqrt(rx * rx + ry * ry + rz * rz);
+    var f = K * cdAt(table, vr / c) * vr;
+    out[0] = -f * rx; out[1] = -f * ry - G; out[2] = -f * rz;
+  }
+  var k1 = [0,0,0], k2 = [0,0,0], k3 = [0,0,0], k4 = [0,0,0];
+  var dt = 0.0005, t = 0, next = 1;
+  var ps = 0;
+  while (next <= n && t < 10 && vx * ca + vy * sa > 30) {
+    var px = x, py = y, pz = z, pvx = vx, pvy = vy, pvz = vz, pt = t, pps = ps;
+    acc(vx, vy, vz, k1);
+    acc(vx + k1[0]*dt/2, vy + k1[1]*dt/2, vz + k1[2]*dt/2, k2);
+    acc(vx + k2[0]*dt/2, vy + k2[1]*dt/2, vz + k2[2]*dt/2, k3);
+    acc(vx + k3[0]*dt, vy + k3[1]*dt, vz + k3[2]*dt, k4);
+    var ax = (k1[0] + 2*k2[0] + 2*k3[0] + k4[0]) / 6, ay = (k1[1] + 2*k2[1] + 2*k3[1] + k4[1]) / 6, az = (k1[2] + 2*k2[2] + 2*k3[2] + k4[2]) / 6;
+    x += (vx + (k1[0] + k2[0] + k3[0]) * dt / 6) * dt;
+    y += (vy + (k1[1] + k2[1] + k3[1]) * dt / 6) * dt;
+    z += (vz + (k1[2] + k2[2] + k3[2]) * dt / 6) * dt;
+    vx += ax * dt; vy += ay * dt; vz += az * dt; t += dt;
+    ps = x * ca + y * sa;
+    while (next <= n && ps >= next * YD) {
+      var f = (next * YD - pps) / (ps - pps);
+      var xi = px + (x - px) * f, yi = py + (y - py) * f, zi = pz + (z - pz) * f;
+      drop[next] = (-xi * sa + yi * ca) / IN;
+      lat[next] = zi / IN;
+      var vxi = pvx + (vx - pvx) * f, vyi = pvy + (vy - pvy) * f, vzi = pvz + (vz - pvz) * f;
+      vel[next] = Math.sqrt(vxi*vxi + vyi*vyi + vzi*vzi) / FT;
+      tof[next] = pt + (t - pt) * f;
+      next++;
+    }
+  }
+  return { drop: drop, lat: lat, vel: vel, tof: tof, n: n };
+}
+
+/* Elevation correction (mil, + = up) of a trajectory at a fractional distance. */
+function elevAtYd(F, d) {
+  if (!(d > 0) || !F) return NaN;
+  var i = Math.floor(d), f = d - i;
+  if (i >= F.n) { i = F.n; f = 0; if (d > F.n + 1e-9) return NaN; }
+  var a = i === 0 ? F.drop[0] : F.drop[i], b = F.drop[Math.min(i + 1, F.n)];
+  if (!isFinite(a) || (f > 0 && !isFinite(b))) return NaN;
+  return -toMil(a + (b - a) * f, d);
+}
+/* The level elevation curve falls from the muzzle to a minimum between the near and far zero, then rises.
+   Returns the distance of that minimum (the split between the short and the long branch). */
+function curveTurn(F, maxR) {
+  var best = 1, bv = Infinity;
+  for (var d = 1; d <= maxR; d += 0.5) { var v = elevAtYd(F, d); if (!isFinite(v)) break; if (v < bv) { bv = v; best = d; } }
+  return best;
+}
+/* Distances on level ground (curve F) whose elevation correction equals target, on one branch of the turning point. */
+function levelEquivalent(F, target, branch, maxR) {
+  var turn = curveTurn(F, maxR);
+  var lo = branch === 'short' ? 1 : turn, hi = branch === 'short' ? turn : maxR;
+  var prev = elevAtYd(F, lo), pd = lo, found = null;
+  for (var d = lo + 0.25; d <= hi + 1e-9; d += 0.25) {
+    var cur = elevAtYd(F, d);
+    if (!isFinite(cur)) break;
+    if (isFinite(prev) && (prev - target) * (cur - target) <= 0 && prev !== cur) {
+      var a = pd, b = d;
+      for (var k = 0; k < 50; k++) { var m = (a + b) / 2; if ((elevAtYd(F, a) - target) * (elevAtYd(F, m) - target) <= 0) b = m; else a = m; }
+      found = (a + b) / 2; break;
+    }
+    prev = cur; pd = d;
+  }
+  if (found === null && isFinite(prev) && Math.abs(prev - target) < 1e-6) found = pd;
+  return found;
+}
 /* Wind vector from speed (mph) and app direction (0° = toward 9, 90° = toward target, 180° = toward 3). */
 function windVec(mph, deg) {
   var a = deg * Math.PI / 180;
@@ -885,40 +1012,157 @@ function retLabel(ctx, t, x, y, px, color) {
 }
 var ret1mil = false;   // compare view at high magnification: number every mil when there is room
 function drawPR2(ctx, w, h, cy, zoom, unit, fpx) {
-  var scale = Math.min(h * 0.8 / 22, w * 0.9 / 26) * zoom;   // px per mil
-  ctx.strokeStyle = '#3db5e6';
-  ctx.lineWidth = Math.max(0.7, 1.2 / zoom) * unit;
-  ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(w, 0); ctx.moveTo(0, -h * 0.2); ctx.lineTo(0, h); ctx.stroke();
-  var m, x, y, len;
-  for (m = -12; m <= 12; m += 0.5) {
-    if (Math.abs(m) < 0.05) continue;
-    x = m * scale; len = (m % 2 === 0 ? 9 : m % 1 === 0 ? 6 : 3.5) * unit;
-    ctx.beginPath(); ctx.moveTo(x, -len); ctx.lineTo(x, len); ctx.stroke();
+  // Leupold FFP PR2-MIL (Mark 5HD), redrawn from the vector drawing. Sizes in mil, measured from the paths.
+  // Scale formula unchanged from v21 so the view and the compare zoom behave the same.
+  var S = Math.min(h * 0.8 / 22, w * 0.9 / 26) * zoom;   // px per mil
+  var COL = '#3db5e6';
+  var T = 0.042;                       // fine line thickness (measured; labelled 0.03)
+  var detail = S >= 9;                 // minor ticks and dots
+  var fine = S >= 16;                  // dash gaps
+  ctx.fillStyle = COL; ctx.strokeStyle = COL;
+  function rect(x0, y0, x1, y1) {
+    var px0 = x0 * S, py0 = y0 * S, px1 = x1 * S, py1 = y1 * S;
+    if (px1 - px0 < 0.8) { var mx = (px0 + px1) / 2; px0 = mx - 0.4; px1 = mx + 0.4; }
+    if (py1 - py0 < 0.8) { var my = (py0 + py1) / 2; py0 = my - 0.4; py1 = my + 0.4; }
+    ctx.fillRect(px0, py0, px1 - px0, py1 - py0);
   }
-  for (m = 0.5; m <= 22; m += 0.5) {
-    y = m * scale; len = (m % 2 === 0 ? 9 : m % 1 === 0 ? 6 : 3.5) * unit;
-    ctx.beginPath(); ctx.moveTo(-len, y); ctx.lineTo(len, y); ctx.stroke();
+  function dot(x, y, d) {
+    var r = Math.max(d * S / 2, 0.6);
+    ctx.beginPath(); ctx.arc(x * S, y * S, r, 0, Math.PI * 2); ctx.fill();
   }
-  for (m = 0.5; m <= 5; m += 0.5) {
-    y = -m * scale; len = ((m % 2 === 0) ? 6 : 3) * unit;
-    ctx.beginPath(); ctx.moveTo(-len, y); ctx.lineTo(len, y); ctx.stroke();
+  function dashed(horiz, a0, a1, fixed) {
+    if (a1 <= a0) return;
+    if (!fine) {
+      if (horiz) rect(a0, fixed - T / 2, a1, fixed + T / 2); else rect(fixed - T / 2, a0, fixed + T / 2, a1);
+      return;
+    }
+    var step = 0.25, g = 0.038;
+    var k0 = Math.floor(a0 / step) - 1, k1 = Math.ceil(a1 / step) + 1;
+    for (var k = k0; k <= k1; k++) {
+      var s0 = Math.max(a0, k * step + g), s1 = Math.min(a1, (k + 1) * step - g);
+      if (s1 - s0 <= 0.002) continue;
+      if (horiz) rect(s0, fixed - T / 2, s1, fixed + T / 2); else rect(fixed - T / 2, s0, fixed + T / 2, s1);
+    }
   }
-  // Numbers: every 2 mil, or every 4 when 2-mil spacing is too tight for the big font
-  var hStep = 2 * scale >= fpx * 1.7 ? 2 : 4, vStep = 2 * scale >= fpx * 1.25 ? 2 : 4;
-  if (ret1mil) { if (scale >= fpx * 1.9) hStep = 1; if (scale >= fpx * 1.45) vStep = 1; }
+  var GAP = 0.288, HEND = 10.213;
+  var POST_TIP = 10.272, POST_FULL = 12.76, POST_H = 0.2525;
+  var XEDGE = (w / 2) / S + 1;
+
+  [-1, 1].forEach(function(sg) {
+    dashed(true, sg > 0 ? GAP : -3.036, sg > 0 ? 3.036 : -GAP, 0);
+    dashed(true, sg > 0 ? 3.964 : -HEND, sg > 0 ? HEND : -3.964, 0);
+    var r0 = sg > 0 ? 3.036 : -3.964, r1 = sg > 0 ? 3.964 : -3.036;
+    rect(r0, -T / 2, r1, T / 2);
+    if (detail) for (var q = 1; q <= 9; q++) { var xm = sg * (3 + q / 10); rect(xm - 0.018, -0.126, xm + 0.018, 0.126); }
+    for (var m = 1; m <= 10; m++) {
+      var x = sg * m;
+      rect(x - 0.018, -0.253, x + 0.018, -0.021);
+      rect(x - 0.018, 0.021, x + 0.018, 0.253);
+      if (detail && m < 10 && m !== 3) rect(x + sg * 0.5 - 0.018, -0.128, x + sg * 0.5 + 0.018, -0.021);
+      if (detail && m < 10) [0.25, 0.75].forEach(function(f) {
+        var xx = x + sg * f;
+        if (Math.abs(xx) > 3.0 && Math.abs(xx) < 4.0) return;
+        rect(xx - 0.018, 0.021, xx + 0.018, 0.128);
+      });
+    }
+    if (detail) {
+      rect(sg * 0.5 - 0.018, -0.128, sg * 0.5 + 0.018, -0.021);
+      [0.25, 0.75].forEach(function(f) { rect(sg * f - 0.018, 0.021, sg * f + 0.018, 0.128); });
+    }
+    var tip = sg * POST_TIP, full = sg * POST_FULL, edge = sg * Math.max(XEDGE, POST_FULL + 1);
+    ctx.beginPath();
+    ctx.moveTo(tip * S, 0);
+    ctx.lineTo(full * S, -POST_H * S);
+    ctx.lineTo(edge * S, -POST_H * S);
+    ctx.lineTo(edge * S, POST_H * S);
+    ctx.lineTo(full * S, POST_H * S);
+    ctx.closePath(); ctx.fill();
+  });
+
+  dashed(false, -1.962, -GAP, 0);
+  dashed(false, GAP, 3.038, 0);
+  dashed(false, 3.965, 44.44, 0);
+  rect(-T / 2, 3.038, T / 2, 3.965);
+  if (detail) for (var q2 = 1; q2 <= 9; q2++) rect(-0.126, 3 + q2 / 10 - 0.018, 0.126, 3 + q2 / 10 + 0.018);
+
+  [[-2, 0.253], [-1.5, 0.127], [-1, 0.253], [-0.5, 0.127]].forEach(function(tk) {
+    rect(-tk[1], tk[0] - 0.018, -0.021, tk[0] + 0.018);
+    rect(0.021, tk[0] - 0.018, tk[1], tk[0] + 0.018);
+  });
+  for (var d = 0.5; d <= 44.5 + 1e-9; d += 0.5) {
+    var isHalf = Math.abs(d - Math.round(d)) > 1e-6;
+    var whole = Math.round(d);
+    var isTree = !isHalf && whole % 2 === 0 && whole >= 2 && whole <= 10;
+    if (isTree) continue;
+    var hw;
+    if (isHalf) { if (!detail) continue; hw = 0.127; }
+    else hw = 0.253;
+    rect(-hw, d - 0.018, -0.021, d + 0.018);
+    rect(0.021, d - 0.018, hw, d + 0.018);
+  }
+
+  if (detail) [1, 3, 5, 7, 9].forEach(function(n) {
+    var ext = (n + 1) / 2;
+    for (var p = 0.5; p <= ext + 1e-9; p += 0.5) {
+      var big = Math.abs(p - Math.round(p)) < 1e-6;
+      dot(p, n, big ? 0.042 : 0.030);
+      dot(-p, n, big ? 0.042 : 0.030);
+    }
+  });
+
+  [2, 4, 6, 8, 10].forEach(function(n) {
+    var hw = n / 2;
+    dashed(true, -hw, -0.03, n);
+    dashed(true, 0.03, hw, n);
+    rect(-0.212, n - 0.018, -0.021, n + 0.018);
+    rect(0.021, n - 0.018, 0.212, n + 0.018);
+    for (var k = 1; k <= hw + 1e-9; k++) [-1, 1].forEach(function(sg) {
+      var x = sg * k;
+      rect(x - 0.018, n - 0.217, x + 0.018, n - 0.021);
+      rect(x - 0.018, n + 0.021, x + 0.018, n + 0.220);
+      if (detail && k < hw) {
+        rect(x + sg * 0.5 - 0.018, n - 0.127, x + sg * 0.5 + 0.018, n - 0.021);
+        [0.25, 0.75].forEach(function(f) { var xx = x + sg * f; rect(xx - 0.018, n + 0.021, xx + 0.018, n + 0.128); });
+      }
+    });
+    if (detail) {
+      [-0.5, 0.5].forEach(function(x) { rect(x - 0.018, n - 0.127, x + 0.018, n - 0.021); });
+      [-0.75, -0.25, 0.25, 0.75].forEach(function(x) { rect(x - 0.018, n + 0.021, x + 0.018, n + 0.128); });
+    }
+  });
+
+  dot(0, 0, 0.042);
+
+  var dpr = window.devicePixelRatio || 1;
+  var numPx = Math.max(0.31 * S, 11 * dpr);
+  var hStep = 2 * S >= numPx * 1.6 ? 2 : 4;
+  if (ret1mil && S >= numPx * 1.8) hStep = 1;
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-  for (m = hStep; m <= 10; m += hStep) {
-    x = m * scale; if (x > w / 2 - fpx * 0.7) break;
-    retLabel(ctx, String(m), x, 9 * unit + fpx * 0.72, fpx, '#d8f3ff');
-    retLabel(ctx, String(m), -x, 9 * unit + fpx * 0.72, fpx, '#d8f3ff');
+  if (2 * S >= 8) {
+    for (var mh = hStep; mh <= 10; mh += hStep) {
+      var xh = mh * S; if (xh > w / 2 - numPx * 0.6) break;
+      var hy = Math.max(0.42 * S, 0.30 * S + numPx * 0.62);
+      retLabel(ctx, String(mh), xh, hy, numPx, COL);
+      retLabel(ctx, String(mh), -xh, hy, numPx, COL);
+    }
+    [2, 4, 6, 8, 10].forEach(function(n) {
+      if (n % hStep !== 0) return;
+      var xo = (n / 2 + 0.28) * S + numPx * 0.45;
+      if (xo > w / 2 - numPx * 0.3) return;
+      retLabel(ctx, String(n), xo, n * S, numPx, COL);
+      retLabel(ctx, String(n), -xo, n * S, numPx, COL);
+    });
   }
+  var vStep = 2 * S >= numPx * 1.3 ? 2 : 4;
+  if (ret1mil && S >= numPx * 1.5) vStep = 1;
   ctx.textAlign = 'left';
-  for (m = vStep; m <= 20; m += vStep) {
-    y = m * scale; if (y > h - cy - fpx * 2.3) break;   // keep clear of the velocity readout
-    retLabel(ctx, String(m), 10 * unit + fpx * 0.3, y, fpx, '#d8f3ff');
+  if (2 * S >= 8) {
+    for (var mv = 12; mv <= 44; mv += vStep) {
+      var y = mv * S; if (y > h - cy - numPx * 1.6) break;
+      retLabel(ctx, String(mv), 1.27 * S, y, numPx, COL);
+    }
   }
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, Math.max(2.5, 3.5 / zoom) * unit, 0, Math.PI * 2); ctx.fill();
-  return scale;
+  return S;
 }
 /* Sig BDC10 (Tango-MSR), redrawn from Sig's dimensioned BDC10 drawing (measurements in MOA at 10x).
    Everything in the normal reticle line color (the red illumination is not used).
@@ -1266,7 +1510,7 @@ var Chart2 = {
     // Range marks
     this.marks.forEach(function(m) {
       ctx.strokeStyle = m.color; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(X(m.x), p.t); ctx.lineTo(X(m.x), p.b); ctx.stroke();
-      ctx.setLineDash([]); ctx.fillStyle = m.color; ctx.font = '10px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(m.label, X(m.x) + 3, p.t + 11);
+      ctx.setLineDash([]); ctx.fillStyle = m.color; ctx.font = '10px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(m.label, X(m.x) + 3, m.low ? p.t + 23 : p.t + 11);
     });
     ctx.setLineDash([]);
     // Series
@@ -1415,6 +1659,27 @@ function update() {
   state.cv = rf.cv; state.maxR = rf.maxR; state.zeroYd = zeroYd; state.A = A; state.C = C;
   state.laser = { theta: zero.theta, psi: zero.psi, sightIn: rf.sightIn };
 
+  // Shooting angle (uphill +, downhill -). 0 leaves every existing number untouched.
+  var ang = angleNow();
+  state.ang = null;
+  if (ang !== 0 && R >= 1) {
+    var maxA = Math.max(maxYd, Math.min(3000, R + 5));
+    var CI = flyLOS({ v0: v0S, bc: rf.bc, model: rf.model, sightIn: rf.sightIn, theta: zero.theta, psi: zero.psi, windDown: wS.down, windRight: wS.right, atm: atmS, maxYd: maxA }, ang * Math.PI / 180);
+    var info = { ang: ang, los: R, horiz: R * Math.cos(ang * Math.PI / 180), ok: isFinite(CI.drop[R]), CI: CI };
+    if (info.ok) {
+      info.e = elevMil(CI, R); info.w = windMil(CI, R);
+      // Level equivalent on the dope table / chart, which are level-ground data in the ZERO conditions:
+      // the level distance whose zero-condition correction equals the inclined correction under the shooting conditions.
+      var refMax = Math.max(rf.maxR, R);
+      var turnS = curveTurn(C, Math.max(maxYd, R));
+      info.branch = R < turnS ? 'short' : 'long';
+      info.use = levelEquivalent(A, info.e, info.branch, Math.max(A.n, 1));
+      // Same idea but read against level shooting conditions (shown only as a secondary note when it differs)
+      info.useShoot = levelEquivalent(C, info.e, info.branch, Math.max(C.n, 1));
+    }
+    state.ang = info;
+  }
+
   // Stability
   var sgStd = millerSG(rf.w, rf.d, rf.len, rf.twist, rf.mv, 59, 29.92);
   var sgZ = sgStd * RHO0 / atmZ.rho, sgS = sgStd * RHO0 / atmS.rho;
@@ -1462,8 +1727,65 @@ function showRetVel(R, v, wt) {
   el.innerHTML = html;
 }
 
+function angleNow() {
+  var el = $('sAngle'); if (!el) return 0;
+  var v = parseFloat(el.value);
+  if (!isFinite(v)) return 0;
+  return clamp(v, -60, 60);
+}
+function angleText(a) {
+  if (Math.abs(a) < 0.05) return 'Level';
+  return (Math.round(Math.abs(a) * 10) / 10) + '° ' + (a > 0 ? 'uphill' : 'downhill');
+}
+function renderAngleOut(R, rf) {
+  var out = $('angleOut'); if (!out) return;
+  var a = angleNow();
+  $('angleBig').textContent = angleText(a);
+  var sl = $('angleSlider'); if (sl) { sl.setAttribute('aria-valuenow', a); sl.setAttribute('aria-valuetext', angleText(a)); drawAngleThumb(); }
+  if (a === 0) { out.innerHTML = ''; out.hidden = true; return; }
+  out.hidden = false;
+  var I = state.ang, cv = rf.cv, uf = uF(), U = uLow();
+  if (!I || !I.ok) { out.innerHTML = '<div>Line of sight <b>' + (R || 0) + ' yd</b> · ' + angleText(a) + '</div><div class="warn">' + (!(R >= 1) ? 'Enter a line-of-sight distance.' : 'The bullet does not reach ' + R + ' yd with these inputs.') + '</div>'; return; }
+  var eC = Math.round(I.e / cv);
+  var dir = I.e > 0.005 ? '↑ ' : I.e < -0.005 ? '↓ ' : '';
+  var use = I.use === null || !isFinite(I.use)
+    ? '<div class="ang-use warn">No level yardage on the dope table gives this correction (' + dir + (Math.abs(I.e) * uf).toFixed(2) + ' ' + U + '). Use the hold/dial below.</div>'
+    : '<div class="ang-use">Use <b>' + I.use.toFixed(0) + ' yd</b> for dope</div>';
+  var extra = '';
+  if (I.use !== null && isFinite(I.use) && I.useShoot !== null && isFinite(I.useShoot) && Math.abs(I.useShoot - I.use) >= 1)
+    extra = '<div class="ang-sub">Level shooting-conditions equivalent ' + I.useShoot.toFixed(0) + ' yd (the table is in zero conditions)</div>';
+  out.innerHTML = '<div>Line of sight <b>' + R + ' yd</b> · ' + angleText(a) + '</div>' + use +
+    '<div>Hold/dial ' + dir + (Math.abs(I.e) * uf).toFixed(2) + ' ' + U + ' · ' + Math.abs(eC) + (Math.abs(eC) === 1 ? ' click' : ' clicks') + (I.e > 0.005 ? ' UP' : I.e < -0.005 ? ' DOWN' : '') + '</div>' +
+    '<div class="ang-sub">Horizontal distance ' + I.horiz.toFixed(0) + ' yd (line of sight × cos)</div>' + extra;
+}
 function renderHold(R, rf, sc, zc, atmZ, atmS, A0, B, C, v0Z, v0S) {
   var info = $('holdInfo'), cv = rf.cv, uf = uF(), U = uName();
+  renderAngleOut(R, rf);
+  var AI = state.ang;
+  if (AI && AI.ok && isFinite(C.drop[R])) {
+    var ea = AI.e, wa = AI.w;
+    var eaC = Math.round(ea / cv), waC = Math.round(wa / cv);
+    drawReticle(wa, ea, eaC, waC);
+    showRetVel(R, AI.CI.vel[R], rf.w);
+    var hE = ea > 0.05 ? 'AIM HIGHER' : ea < -0.05 ? 'AIM LOWER' : 'ON ZERO';
+    var dE = ea > 0.05 ? 'DIAL UP' : ea < -0.05 ? 'DIAL DOWN' : 'NO CHANGE';
+    var hW = wa > 0.05 ? 'AIM LEFT' : wa < -0.05 ? 'AIM RIGHT' : 'HOLD CENTER';
+    var dW = wa > 0.05 ? 'DIAL LEFT' : wa < -0.05 ? 'DIAL RIGHT' : 'NO CHANGE';
+    function hc(word, arrow, val, unit, color) {
+      return '<div class="hc"><div class="hw" style="color:' + color + '">' + word + (arrow ? ' <span class="arrow">' + arrow + '</span>' : '') +
+        '</div><div class="hv">' + val + '<small> ' + unit + '</small></div></div>';
+    }
+    info.innerHTML =
+      '<div class="hold-title"><span>' + R + ' yd line of sight · ' + angleText(AI.ang) + ' &nbsp;/&nbsp; ' + sc.wind + ' mph @ ' + clockText(sc.dir) + '</span>' +
+        '<small>' + fmtInt(AI.CI.vel[R]) + ' fps · ' + AI.CI.tof[R].toFixed(2) + ' s · DA ' + fmtInt(atmS.da) + ' ft</small></div>' +
+      '<div class="ho">' +
+        '<div class="hh"></div><div class="hh">Hold <small>(no clicks)</small></div><div class="hh">Or dial</div>' +
+        '<div class="ax">Elevation</div>' + hc(hE, ea > 0.05 ? '↑' : ea < -0.05 ? '↓' : '', (Math.abs(ea) * uf).toFixed(2), U, '#4fc3f7') + hc(dE, '', Math.abs(eaC), Math.abs(eaC) === 1 ? 'click' : 'clicks', '#66bb6a') +
+        '<div class="ax">Wind</div>' + hc(hW, wa > 0.05 ? '←' : wa < -0.05 ? '→' : '', (Math.abs(wa) * uf).toFixed(2), U, '#ff7043') + hc(dW, '', Math.abs(waC), Math.abs(waC) === 1 ? 'click' : 'clicks', '#ffa726') +
+      '</div>' +
+      '<div class="hold-note">Inclined shot: elevation from the trajectory along the sloped line of sight. Wind is over the full line-of-sight distance. The red dot is where to put the target in the reticle.</div>';
+    return;
+  }
   if (!(R >= 1) || !isFinite(C.drop[R])) {
     var why = !(R >= 1) ? 'Enter a target range of 1 yd or more.' : 'The bullet does not reach ' + R + ' yd with these inputs.';
     info.innerHTML = '<div class="hold-title">' + (R || 0) + ' yd</div><div class="warn">' + why + '</div>';
@@ -1537,7 +1859,8 @@ function renderChart(R) {
   series.push({ label: 'Now 0 clk', color: '#ffffff', width: 1.5, dash: [6, 4], pts: now, valueAt: function(r) { return C.drop[r]; } });
   Chart2.series = series;
   Chart2.marks = [{ x: state.zeroYd, color: '#66bb6a', label: 'zero ' + state.zeroYd }];
-  if (R >= 1) Chart2.marks.push({ x: R, color: '#ff7043', label: 'target ' + R });
+  if (R >= 1) Chart2.marks.push({ x: R, color: '#ff7043', label: (state.ang ? 'LOS ' : 'target ') + R });
+  if (state.ang && state.ang.ok && state.ang.use !== null && isFinite(state.ang.use)) Chart2.marks.push({ x: state.ang.use, color: '#ffd54f', label: 'dope ' + state.ang.use.toFixed(0), low: true });
   Chart2.draw();
   $('zeroPanel').innerHTML = '<span class="zp-title">Shown: clicks: near/far yd</span>' + (series.filter(function(s) { return s.row; }).map(function(s) {
     return '<div style="color:' + s.color + '"><b>' + s.clicks + '</b>: ' + (s.row.near === null ? '—' : s.row.near.toFixed(0)) + '/' + (s.row.far === null ? '&gt;' + maxR : s.row.far.toFixed(0)) + '</div>';
@@ -1583,12 +1906,76 @@ function load() {
   try { var raw = store.get(STORE_KEY); if (!raw) return; var vals = JSON.parse(raw); applyValues(vals); if (Array.isArray(vals.__sel)) state.sel = vals.__sel.slice(0, 10); } catch (e) {}
 }
 
+
+/* ---------------- Shooting angle: vertical ruler slider ---------------- */
+var angleLast = 0;
+function angleY(a, h) { var top = 12, span = h - 24; return top + (60 - a) / 120 * span; }
+function buildAngleRuler() {
+  var el = $('angleSlider'); if (!el || el.querySelector('.angle-tick')) return;
+  for (var a = -60; a <= 60; a += 5) {
+    var t = document.createElement('div'); t.className = 'angle-tick' + (a % 15 === 0 ? ' major' : '') + (a === 0 ? ' zero' : '');
+    t.style.top = angleY(a, 250) + 'px'; t.style.width = (a % 15 === 0 ? 16 : 9) + 'px';
+    el.appendChild(t);
+    if (a % 15 === 0) { var n = document.createElement('div'); n.className = 'angle-num'; n.style.top = angleY(a, 250) + 'px'; n.textContent = (a > 0 ? '+' : a < 0 ? '\u2212' : '') + Math.abs(a); el.appendChild(n); }
+  }
+}
+function drawAngleThumb() {
+  var th = $('angleThumb'); if (!th) return;
+  th.style.top = angleY(angleNow(), 250) + 'px';
+}
+function setAngle(a) {
+  a = clamp(Math.round(a * 100) / 100, -60, 60);
+  angleLast = a;
+  $('sAngle').value = String(a);
+  scheduleUpdate();
+}
+function initAngle() {
+  buildAngleRuler();
+  var el = $('angleSlider');
+  function fromPointer(ev) {
+    var r = el.getBoundingClientRect();
+    var y = ev.clientY - r.top;
+    var a = 60 - (y - 12) / (r.height - 24) * 120;
+    a = Math.round(a * 2) / 2;
+    setAngle(a);
+  }
+  var drag = false;
+  el.addEventListener('pointerdown', function(ev) { drag = true; try { el.focus({preventScroll:true}); } catch (e) {} try { el.setPointerCapture(ev.pointerId); } catch (e) {} ev.preventDefault(); fromPointer(ev); });
+  el.addEventListener('pointermove', function(ev) { if (!drag) return; ev.preventDefault(); fromPointer(ev); });
+  function end() { drag = false; save(); }
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('keydown', function(ev) {
+    var a = angleNow(), d = 0;
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowRight') d = 0.5;
+    else if (ev.key === 'ArrowDown' || ev.key === 'ArrowLeft') d = -0.5;
+    else if (ev.key === 'Home') { setAngle(0); ev.preventDefault(); return; }
+    else return;
+    ev.preventDefault(); setAngle(a + d); save();
+  });
+  $('sAngle').addEventListener('input', function() {
+    var v = parseFloat(this.value);
+    if (this.value.trim() === '' || !isFinite(v)) return;
+    angleLast = clamp(v, -60, 60);
+    if (v !== angleLast) this.value = String(angleLast);
+    scheduleUpdate();
+  });
+  $('sAngle').addEventListener('change', function() {
+    var v = parseFloat(this.value);
+    if (!isFinite(v)) this.value = String(angleLast);
+    else { angleLast = clamp(v, -60, 60); this.value = String(angleLast); }
+    scheduleUpdate(); save();
+  });
+  $('btnLevel').addEventListener('click', function() { setAngle(0); save(); });
+  angleLast = angleNow();
+  drawAngleThumb();
+}
 /* ---------------- Wiring ---------------- */
 function init() {
   zDial = new WindDial('z'); sDial = new WindDial('s');
   Chart2.init();
   captureDefaults();
   load();
+  initAngle();
   initProfiles();
   initUnits();
   initCompare();
