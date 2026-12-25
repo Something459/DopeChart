@@ -199,6 +199,13 @@ The app checks for a fresh `bullets.csv` when online and keeps a copy for offlin
 - **Pick a bullet…** is also in Rifle & Load (same `bullets.csv`, current caliber first). It fills the bullet name, weight, MV, BC, drag model, diameter and length.
 - **Default highlighting:** every rifle / load / zero input that differs from the selected setup's default gets an orange box and a "default: X" hint, with an "N changes from default" badge by the profile list. A different bullet gets a red-orange box and the note "Default Bullet not selected". **Reset to defaults** and loading a setup go back to that setup's values (setups.csv, or your saved profile of the same name). Shooting conditions are not part of this.
 
+## v23 changes (downhill angle entry, MIL hold callout)
+
+- The shooting-angle box no longer asks iPhone for the decimal keypad, so the keyboard includes a minus sign.
+- Uphill and Downhill buttons set the sign of the angle. At 0°, the chosen direction is remembered and applied to the next positive number typed. A typed minus means downhill.
+- The "Up = uphill / Down = downhill" hint was removed.
+- The PR2-MIL hold callout is placed so it does not cover reticle numbers, the hold dot, or the laser X. BDC10 drawing is unchanged.
+
 ## v22 changes (shooting angle, PR2-MIL reticle)
 
 - **Shooting angle** sits under the line-of-sight distance in Sight — Shooting Now. A vertical ruler slider runs from +60° (uphill) to −60° (downhill), with 0 (Level) in the middle, in 0.5° steps. The angle can also be typed, including decimals, and a **Level** button returns it to 0. The existing distance is the line-of-sight distance.

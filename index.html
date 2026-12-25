@@ -309,7 +309,7 @@
   }
 
   /* Shooting angle: vertical ruler slider */
-  .angle-tool { margin-top:8px; border-top:1px solid #1e3144; padding-top:6px; }
+  .angle-tool { overflow-anchor:none; margin-top:8px; border-top:1px solid #1e3144; padding-top:6px; }
   .angle-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
   .angle-title { font-size:.8rem; color:#9fb3c8; font-weight:700; }
   .angle-big { font-size:1.35rem; font-weight:800; color:#ffd54f; white-space:nowrap; }
@@ -322,7 +322,7 @@
   .angle-tick.zero { background:#ffd54f; height:2px; }
   .angle-num { position:absolute; left:2px; width:32px; text-align:right; font-size:11px; line-height:12px; color:#cfe6f5; pointer-events:none; transform:translateY(-6px); }
   .angle-thumb { position:absolute; left:30px; width:36px; height:18px; margin-top:-9px; border-radius:5px; background:#ffd54f; border:2px solid #fff3c4; box-shadow:0 0 0 2px #000; pointer-events:none; }
-  .angle-side { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:4px; }
+  .angle-side { container-type:inline-size; container-name:angleside; flex:1 1 auto; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:4px; }
   .angle-side input { width:100%; min-height:44px; text-align:center; font-size:1.1rem; }
   .angle-level { min-height:44px; width:100%; }
   .angle-hint { font-size:.7rem; color:#9fb3c8; line-height:1.3; }
@@ -330,6 +330,11 @@
   .angle-out .ang-use { font-size:1.15rem; margin:2px 0; }
   .angle-out .ang-use b { color:#ffd54f; }
   .angle-out .ang-sub { font-size:.74rem; color:#9fb3c8; }
+
+  .angle-dir { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; }
+  @container angleside (min-width:190px) { .angle-dir { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; } }
+  .angle-dir-btn { min-height:44px; min-width:0; width:100%; padding:4px 6px; font-size:.86rem; white-space:nowrap; }
+  .angle-dir-btn[aria-pressed="true"] { background:#ffd54f; color:#1a1200; border-color:#fff3c4; font-weight:800; }
 </style>
 </head>
 <body>
@@ -372,9 +377,12 @@
               </div>
               <div class="angle-side">
                 <label for="sAngle">Angle (°)</label>
-                <input id="sAngle" type="number" inputmode="decimal" value="0" min="-60" max="60" step="0.5" data-p aria-label="Shooting angle in degrees, uphill positive">
+                <input id="sAngle" type="number" value="0" min="-60" max="60" step="0.5" data-p aria-label="Shooting angle in degrees, uphill positive">
                 <button type="button" class="sec angle-level" id="btnLevel">Level</button>
-                <div class="angle-hint">Up = uphill<br>Down = downhill</div>
+                <div class="angle-dir" role="group" aria-label="Uphill or downhill">
+                  <button type="button" class="sec angle-dir-btn" id="btnUphill" aria-pressed="true">▲ Uphill</button>
+                  <button type="button" class="sec angle-dir-btn" id="btnDownhill" aria-pressed="false">▼ Downhill</button>
+                </div>
               </div>
             </div>
             <div class="angle-out" id="angleOut" hidden aria-live="polite"></div>
@@ -1004,14 +1012,29 @@ WindDial.prototype.draw = function(animate) {
 /* ---------------- Reticles: PR2-MIL (mil, FFP) and Sig BDC10 (MOA, SFP) ---------------- */
 function retType() { var el = document.getElementById('reticleType'); return el && el.value === 'BDC10' ? 'BDC10' : 'MIL_PR2'; }
 // Big bold label with a dark halo so it reads on any background
+var retLabelBoxes = [], retLabelTrack = false;
+function noteRetLabel(ctx, t, x, y, px) {
+  if (!retLabelTrack) return;
+  var tw = ctx.measureText(t).width;
+  var al = ctx.textAlign, bl = ctx.textBaseline;
+  var l = al === 'center' ? x - tw / 2 : al === 'right' ? x - tw : x;
+  var top, bot;
+  if (bl === 'middle') { top = y - px * 0.62; bot = y + px * 0.62; }
+  else if (bl === 'top') { top = y; bot = y + px; }
+  else { top = y - px * 0.82; bot = y + px * 0.28; }
+  var pad = Math.max(2, px * 0.12);
+  retLabelBoxes.push({ l: l - pad, r: l + tw + pad, t: top - pad, b: bot + pad });
+}
 function retLabel(ctx, t, x, y, px, color) {
   ctx.font = '800 ' + Math.round(px) + 'px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  noteRetLabel(ctx, t, x, y, px);
   ctx.lineJoin = 'round'; ctx.miterLimit = 2;
   ctx.lineWidth = Math.max(2, px * 0.3); ctx.strokeStyle = 'rgba(0,0,0,0.92)';
   ctx.strokeText(t, x, y); ctx.fillStyle = color || '#fff'; ctx.fillText(t, x, y);
 }
 var ret1mil = false;   // compare view at high magnification: number every mil when there is room
 function drawPR2(ctx, w, h, cy, zoom, unit, fpx) {
+  retLabelBoxes = []; retLabelTrack = true;
   // Leupold FFP PR2-MIL (Mark 5HD), redrawn from the vector drawing. Sizes in mil, measured from the paths.
   // Scale formula unchanged from v21 so the view and the compare zoom behave the same.
   var S = Math.min(h * 0.8 / 22, w * 0.9 / 26) * zoom;   // px per mil
@@ -1357,6 +1380,50 @@ function drawLaserX(ctx, w, h, cx, cy, scale, zoom, unit, fpx, R) {
   }
   ctx.restore();
 }
+
+function rectsOverlap(a, b) { return !(a.r < b.l || a.l > b.r || a.b < b.t || a.t > b.b); }
+function laserBox(scale, zoom, unit, R) {
+  if (!laserOn) return null;
+  var p = laserPoint(R); if (!p) return null;
+  var a = Math.max(6, 8.5 / Math.sqrt(zoom)) * unit * 1.15 + 4;
+  var x = p.w * scale, y = p.e * scale;
+  return { l: x - a, r: x + a, t: y - a, b: y + a, x: x, y: y };
+}
+function placeCallout(tw, th, hx, hy, dotR, bounds, obstacles) {
+  var gaps = [0.55, 0.9, 1.3, 1.8, 2.4, 3.1, 4.0, 5.0];
+  var dirs = [
+    [1, 0], [-1, 0], [0, -1], [0, 1],
+    [1, -1], [-1, -1], [1, 1], [-1, 1],
+    [1, -0.45], [-1, -0.45], [1, 0.45], [-1, 0.45]
+  ];
+  var best = null, bestScore = 1e15;
+  for (var gi = 0; gi < gaps.length; gi++) {
+    for (var di = 0; di < dirs.length; di++) {
+      var dx = dirs[di][0], dy = dirs[di][1];
+      var len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+      var dist = dotR + gaps[gi] * th;
+      var cx = hx + dx * (dist + (Math.abs(dx) > 0.2 ? tw / 2 : 0));
+      var cy = hy + dy * (dist + (Math.abs(dy) > 0.2 ? th / 2 : 0));
+      var rect = { l: cx - tw / 2, r: cx + tw / 2, t: cy - th / 2, b: cy + th / 2 };
+      if (rect.l < bounds.l || rect.r > bounds.r || rect.t < bounds.t || rect.b > bounds.b) continue;
+      var hit = obstacles.some(function(o) { return o && rectsOverlap(rect, o); });
+      var score = gaps[gi] * 10 + di;
+      if (!hit) return { rect: rect, cx: cx, cy: cy, ok: true };
+      if (score < bestScore) { bestScore = score; best = { rect: rect, cx: cx, cy: cy, ok: false }; }
+    }
+  }
+  // last resort: scan a grid for any free spot, preferring one near the dot
+  var step = Math.max(6, th * 0.45);
+  for (var y = bounds.t + th / 2; y <= bounds.b - th / 2; y += step) {
+    for (var x = bounds.l + tw / 2; x <= bounds.r - tw / 2; x += step) {
+      var rect2 = { l: x - tw / 2, r: x + tw / 2, t: y - th / 2, b: y + th / 2 };
+      if (obstacles.some(function(o) { return o && rectsOverlap(rect2, o); })) continue;
+      var d = Math.hypot(x - hx, y - hy);
+      if (!best || !best.grid || d < best.d) best = { rect: rect2, cx: x, cy: y, ok: true, grid: true, d: d };
+    }
+  }
+  return best;
+}
 function drawReticle(holdMilX, holdMilY, elevClicks, windClicks) {
   var c = $('reticle'), ctx = c.getContext('2d');
   var zoom = num('retZoom', 1);
@@ -1383,8 +1450,41 @@ function drawReticle(holdMilX, holdMilY, elevClicks, windClicks) {
     // Callout = dial direction: ↑ up / ↓ down, ← left / → right
     var label = (elevClicks > 0 ? '↑' : elevClicks < 0 ? '↓' : '') + Math.abs(elevClicks) + '  ' +
                 (windClicks > 0 ? '←' : windClicks < 0 ? '→' : '') + Math.abs(windClicks) + (off ? '  (off scale)' : '');
-    ctx.textAlign = hx > maxX * 0.4 ? 'right' : 'left'; ctx.textBaseline = 'alphabetic';
-    retLabel(ctx, label, hx + (ctx.textAlign === 'right' ? -1 : 1) * fpx * 0.75, hy - fpx * 0.55, fpx * 1.05, '#fff');
+    if (bdc) {
+      ctx.textAlign = hx > maxX * 0.4 ? 'right' : 'left'; ctx.textBaseline = 'alphabetic';
+      retLabel(ctx, label, hx + (ctx.textAlign === 'right' ? -1 : 1) * fpx * 0.75, hy - fpx * 0.55, fpx * 1.05, '#fff');
+    } else {
+      var fsC = fpx * 1.05;
+      ctx.font = '800 ' + Math.round(fsC) + 'px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+      var tw = ctx.measureText(label).width + fsC * 0.55, th = fsC * 1.35;
+      var dotR = Math.max(6, 9 / zoom) * unit + 3;
+      var pill = 50 * dpr;
+      var bounds = { l: -cx + 4, r: cx - 4, t: -cy + 4, b: h - cy - pill - 4 };
+      var obstacles = retLabelBoxes.slice();
+      obstacles.push({ l: hx - dotR, r: hx + dotR, t: hy - dotR, b: hy + dotR });
+      var lb = laserBox(scale, zoom, unit, Math.round(num('sRange', 0)));
+      if (lb) obstacles.push(lb);
+      var spot = placeCallout(tw, th, hx, hy, dotR, bounds, obstacles);
+      if (spot) {
+        var rr = spot.rect;
+        ctx.fillStyle = 'rgba(0,0,0,0.78)';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(rr.l, rr.t, rr.r - rr.l, rr.b - rr.t, fsC * 0.28); else ctx.rect(rr.l, rr.t, rr.r - rr.l, rr.b - rr.t);
+        ctx.fill();
+        if (Math.hypot(spot.cx - hx, spot.cy - hy) > dotR + fsC * 1.6) {
+          ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = Math.max(1, 1.2 * unit);
+          ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(spot.cx, spot.cy); ctx.stroke();
+          ctx.fillStyle = 'rgba(0,0,0,0.78)';
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(rr.l, rr.t, rr.r - rr.l, rr.b - rr.t, fsC * 0.28); else ctx.rect(rr.l, rr.t, rr.r - rr.l, rr.b - rr.t);
+          ctx.fill();
+        }
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        var was = retLabelTrack; retLabelTrack = false;
+        retLabel(ctx, label, spot.cx, spot.cy, fsC, '#fff');
+        retLabelTrack = was;
+      }
+    }
   }
   drawLaserX(ctx, w, h, cx, cy, scale, zoom, unit, fpx, Math.round(num('sRange', 0)));
   ctx.restore();
@@ -1727,11 +1827,15 @@ function showRetVel(R, v, wt) {
   el.innerHTML = html;
 }
 
+var angleValue = 0, angleDir = 1, angleEditing = false;
 function angleNow() {
   var el = $('sAngle'); if (!el) return 0;
-  var v = parseFloat(el.value);
-  if (!isFinite(v)) return 0;
-  return clamp(v, -60, 60);
+  if (!angleEditing) {
+    var v = parseFloat(el.value);
+    angleValue = isFinite(v) ? clamp(v, -60, 60) : 0;
+    if (angleValue !== 0) angleDir = angleValue > 0 ? 1 : -1;
+  }
+  return angleValue;
 }
 function angleText(a) {
   if (Math.abs(a) < 0.05) return 'Level';
@@ -1923,11 +2027,37 @@ function drawAngleThumb() {
   var th = $('angleThumb'); if (!th) return;
   th.style.top = angleY(angleNow(), 250) + 'px';
 }
-function setAngle(a) {
+function paintAngleDir() {
+  var a = angleValue;
+  var down = a < 0 || (a === 0 && angleDir < 0);
+  var up = $('btnUphill'), dn = $('btnDownhill');
+  if (up) up.setAttribute('aria-pressed', down ? 'false' : 'true');
+  if (dn) dn.setAttribute('aria-pressed', down ? 'true' : 'false');
+}
+function writeAngleBox(force) {
+  var el = $('sAngle'); if (!el) return;
+  if (!force && angleEditing) return;
+  var want = String(angleValue);
+  if (el.value !== want) el.value = want;
+}
+function commitAngle(a) {
   a = clamp(Math.round(a * 100) / 100, -60, 60);
+  angleValue = a;
   angleLast = a;
-  $('sAngle').value = String(a);
+  if (a !== 0) angleDir = a > 0 ? 1 : -1;
+  writeAngleBox(true);
+  paintAngleDir();
   scheduleUpdate();
+}
+function setAngle(a) { commitAngle(a); }
+function chooseAngleDir(d) {
+  angleDir = d < 0 ? -1 : 1;
+  if (angleValue !== 0) angleValue = angleDir * Math.abs(angleValue);
+  angleLast = angleValue;
+  angleEditing = false;
+  writeAngleBox(true);
+  paintAngleDir();
+  scheduleUpdate(); save();
 }
 function initAngle() {
   buildAngleRuler();
@@ -1937,6 +2067,7 @@ function initAngle() {
     var y = ev.clientY - r.top;
     var a = 60 - (y - 12) / (r.height - 24) * 120;
     a = Math.round(a * 2) / 2;
+    angleEditing = false;
     setAngle(a);
   }
   var drag = false;
@@ -1952,21 +2083,58 @@ function initAngle() {
     else return;
     ev.preventDefault(); setAngle(a + d); save();
   });
-  $('sAngle').addEventListener('input', function() {
-    var v = parseFloat(this.value);
-    if (this.value.trim() === '' || !isFinite(v)) return;
-    angleLast = clamp(v, -60, 60);
-    if (v !== angleLast) this.value = String(angleLast);
+  var box = $('sAngle');
+  box.addEventListener('focus', function() { angleEditing = true; });
+  box.addEventListener('input', function() {
+    angleEditing = true;
+    var raw = String(this.value).trim();
+    if (raw === '' || raw === '-' || raw === '\u2212' || raw === '.' || raw === '-.' || /[.\-]$/.test(raw)) {
+      if (raw.charAt(0) === '-' || raw.charAt(0) === '\u2212') { angleDir = -1; paintAngleDir(); }
+      return;
+    }
+    var v = parseFloat(raw);
+    if (!isFinite(v)) return;
+    if (raw.charAt(0) === '-' || raw.charAt(0) === '\u2212' || v < 0) angleDir = -1;
+    var mag = Math.abs(v);
+    if (mag > 60) {
+      mag = 60;
+      angleValue = angleDir * mag;
+      angleLast = angleValue;
+      this.value = String(angleValue);
+      paintAngleDir();
+      scheduleUpdate();
+      return;
+    }
+    angleValue = mag === 0 ? 0 : angleDir * mag;
+    angleLast = angleValue;
+    paintAngleDir();
     scheduleUpdate();
   });
-  $('sAngle').addEventListener('change', function() {
-    var v = parseFloat(this.value);
-    if (!isFinite(v)) this.value = String(angleLast);
-    else { angleLast = clamp(v, -60, 60); this.value = String(angleLast); }
+  function finishAngleEdit() {
+    angleEditing = false;
+    var raw = String(box.value).trim();
+    var v = parseFloat(raw);
+    if (raw === '' || raw === '-' || raw === '\u2212' || !isFinite(v)) {
+      box.value = String(angleValue);
+    } else {
+      if (raw.charAt(0) === '-' || raw.charAt(0) === '\u2212' || v < 0) angleDir = -1;
+      var mag = Math.abs(clamp(v, -60, 60));
+      angleValue = mag === 0 ? 0 : angleDir * mag;
+      angleLast = angleValue;
+      box.value = String(angleValue);
+    }
+    paintAngleDir();
     scheduleUpdate(); save();
-  });
-  $('btnLevel').addEventListener('click', function() { setAngle(0); save(); });
-  angleLast = angleNow();
+  }
+  box.addEventListener('change', finishAngleEdit);
+  box.addEventListener('blur', finishAngleEdit);
+  $('btnLevel').addEventListener('click', function() { angleEditing = false; setAngle(0); save(); });
+  $('btnUphill').addEventListener('click', function() { chooseAngleDir(1); });
+  $('btnDownhill').addEventListener('click', function() { chooseAngleDir(-1); });
+  angleValue = (function() { var v = parseFloat(box.value); return isFinite(v) ? clamp(v, -60, 60) : 0; })();
+  if (angleValue !== 0) angleDir = angleValue > 0 ? 1 : -1;
+  angleLast = angleValue;
+  paintAngleDir();
   drawAngleThumb();
 }
 /* ---------------- Wiring ---------------- */
@@ -2946,9 +3114,26 @@ function drawCmpDots(ctx, w, h, cx, cy, scale, zoom, unit, fpx) {
       var rect = { l: x0 - 3, r: x0 + g.w + 3, t: top - 2, b: top + g.h + 2 };
     var band = !bdcView ? (rect.t < fpx * 2.7 && rect.b > -fpx * 0.2) : false;
     var vband = !bdcView ? (rect.r > fpx * 0.2 && rect.l < fpx * 2.2 && rect.b > 0) : false;
-    var hit = band || vband || placed.some(function(p) { return !(rect.r < p.l || rect.l > p.r || rect.b < p.t || rect.t > p.b); }) ||
+    var numHit = !bdcView && retLabelBoxes.some(function(o) { return rectsOverlap(rect, o); });
+    var las = !bdcView ? laserBox(scale, zoom, unit, Math.round(num('sRange', 0))) : null;
+    var lasHit = las && rectsOverlap(rect, las);
+    var hit = band || vband || numHit || lasHit || placed.some(function(p) { return !(rect.r < p.l || rect.l > p.r || rect.b < p.t || rect.t > p.b); }) ||
         items.some(function(o) { return o.x > rect.l - fpx * 0.4 && o.x < rect.r + fpx * 0.4 && o.y > rect.t - fpx * 0.4 && o.y < rect.b + fpx * 0.4; });
       if (!hit) best = { x0: x0, top: top, rect: rect, side: cd.side, moved: Math.abs(cd.dy) > 1 };
+    }
+    if (!best && !bdcView) {
+      var pillC = 50 * (window.devicePixelRatio || 1);
+      var boundsC = { l: -cx + 4, r: cx - 4, t: -cy + 4, b: h - cy - pillC - 4 };
+      var obs = retLabelBoxes.slice();
+      items.forEach(function(o) { obs.push({ l: o.x - fpx * 0.55, r: o.x + fpx * 0.55, t: o.y - fpx * 0.55, b: o.y + fpx * 0.55 }); });
+      placed.forEach(function(p) { obs.push(p); });
+      var las2 = laserBox(scale, zoom, unit, Math.round(num('sRange', 0)));
+      if (las2) obs.push(las2);
+      var spotC = placeCallout(g.w + 8, g.h + 6, g.x, g.y, fpx * 0.5, boundsC, obs);
+      if (spotC) {
+        best = { x0: spotC.rect.l + 4, top: spotC.rect.t + 3, side: spotC.cx >= g.x ? 1 : -1, moved: true };
+        best.rect = { l: spotC.rect.l, r: spotC.rect.r, t: spotC.rect.t, b: spotC.rect.b };
+      }
     }
     if (!best) { var x1 = clamp(g.x + gap, -cx + 4, cx - 4 - g.w); best = { x0: x1, top: clamp(g.y - g.h / 2, -cy + 4, h - cy - g.h - 4), side: 1, moved: true }; best.rect = { l: best.x0, r: best.x0 + g.w, t: best.top, b: best.top + g.h }; }
     if (!bdcView && best.top - 2 < fpx * 2.7 && best.top + g.h + 2 > -fpx * 0.2) { best.top = fpx * 2.7 + 3; best.moved = true; }
